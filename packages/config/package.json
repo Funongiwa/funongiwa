@@ -1,0 +1,40 @@
+{
+  "name": "@funongiwa/config",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./params": {
+      "types": "./src/params.ts",
+      "default": "./src/params.ts"
+    },
+    "./chains": {
+      "types": "./src/chains.ts",
+      "default": "./src/chains.ts"
+    },
+    "./deployments": {
+      "types": "./src/deployments.ts",
+      "default": "./src/deployments.ts"
+    }
+  },
+  "scripts": {
+    "gen:params": "tsx scripts/gen-params.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "viem": "^2.23.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  }
+}

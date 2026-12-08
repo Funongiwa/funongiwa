@@ -1,0 +1,21 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+  - 'indexer'
+  - 'api'
+  - 'keepers'
+  - 'simulation'
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - better-sqlite3
+  - bufferutil
+  - utf-8-validate
+
+allowBuilds:
+  bufferutil: set this to true or false
+  esbuild: true
+  keccak: set this to true or false
+  msgpackr-extract: true
+  utf-8-validate: set this to true or false

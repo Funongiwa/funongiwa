@@ -1,0 +1,31 @@
+{
+  "name": "@funongiwa/indexer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "ponder dev",
+    "start": "ponder start",
+    "job:retention": "tsx src/jobs/retentionJob.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@funongiwa/config": "workspace:*",
+    "@funongiwa/sdk": "workspace:*",
+    "hono": "^4.6.17",
+    "ioredis": "^5.4.2",
+    "pg": "^8.13.1",
+    "ponder": "^0.9.10",
+    "viem": "^2.23.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  }
+}

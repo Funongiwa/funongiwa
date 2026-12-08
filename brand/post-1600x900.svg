@@ -1,0 +1,21 @@
+<svg viewBox="0 0 1600 900" width="1600" height="900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FunOnGiwa Social Post">
+  <rect width="1600" height="900" fill="#0E1424"/>
+  <rect width="1600" height="16" fill="#7ED6BE"/>
+  <text x="96" y="130" font-family="Sora, Pretendard, sans-serif" font-size="44" letter-spacing="-1" fill="#F4F7F5">
+    <tspan font-weight="800">Fun</tspan><tspan font-weight="400">On</tspan><tspan font-weight="800">Giwa</tspan>
+  </text>
+  <text x="96" y="340" font-family="Sora, Pretendard, sans-serif" font-size="72" font-weight="800" fill="#F4F7F5">
+    Stack tiles. Graduate to a pool.
+  </text>
+  <text x="96" y="425" font-family="Inter, Pretendard, sans-serif" font-size="32" fill="#B9C2CF">
+    Every launch includes a bonding curve, a protocol-owned pool, and a reserve-backed floor vault.
+  </text>
+  <g transform="translate(1150, 420) scale(3.5)">
+    <path d="M64 120V30a18 18 0 0 1 36 0v90z" fill="#FFD54A" stroke="#0E1424" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M35 120V58a18 18 0 0 1 36 0v62z" fill="#FF6A55" stroke="#0E1424" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M6 120V84a18 18 0 0 1 36 0v36z" fill="#7ED6BE" stroke="#0E1424" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="75" cy="32" r="2.8" fill="#0E1424"/>
+    <circle cx="89" cy="32" r="2.8" fill="#0E1424"/>
+    <path d="M74 42q8 8 16 0" fill="none" stroke="#0E1424" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

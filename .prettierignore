@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.turbo/
+.ponder/
+dist/
+contracts/
+packages/config/src/params.ts
+packages/sdk/src/abi/
+packages/sdk/fixtures/vectors.json
+apps/web/next-env.d.ts
+apps/admin/next-env.d.ts
+pnpm-lock.yaml

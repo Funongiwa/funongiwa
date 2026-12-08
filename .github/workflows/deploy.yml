@@ -1,0 +1,38 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      network:
+        description: 'Target network (sepolia)'
+        required: true
+        default: 'sepolia'
+
+jobs:
+  deploy-contracts:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.network }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - name: Deploy & Verify on Giwa Sepolia
+        env:
+          RPC_URL: ${{ secrets.RPC_URL }}
+          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          MULTISIG_ADDRESS: ${{ secrets.MULTISIG_ADDRESS }}
+          TREASURY_ADDRESS: ${{ secrets.TREASURY_ADDRESS }}
+          GUARDIAN_ADDRESS: ${{ secrets.GUARDIAN_ADDRESS }}
+          RETENTION_PUBLISHER_ADDRESS: ${{ secrets.RETENTION_PUBLISHER_ADDRESS }}
+        working-directory: contracts
+        run: |
+          forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC_URL" --broadcast --verify
+          forge script script/Verify.s.sol:Verify --rpc-url "$RPC_URL"
+      - name: Upload deployments manifest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployments-${{ inputs.network }}
+          path: packages/config/src/deployments/*.json

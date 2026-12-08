@@ -1,0 +1,42 @@
+{
+  "name": "funongiwa",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:contracts": "forge test --root contracts -vvv",
+    "gen:params": "pnpm --filter @funongiwa/config gen:params",
+    "gen:abi": "pnpm --filter @funongiwa/sdk gen:abi",
+    "deploy:local": "cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url http://127.0.0.1:8545 --broadcast",
+    "deploy:sepolia": "cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url $RPC_URL --broadcast --verify",
+    "deploy:giwa:dry": "node --env-file=.env --import tsx packages/sdk/scripts/deploy-giwa.ts --dry-run",
+    "deploy:giwa": "node --env-file=.env --import tsx packages/sdk/scripts/deploy-giwa.ts",
+    "verify:giwa": "node --env-file=.env --import tsx packages/sdk/scripts/verify-blockscout.ts",
+    "smoke:giwa": "node --env-file=.env --import tsx packages/sdk/scripts/smoke-giwa.ts",
+    "db:migrate": "pnpm --filter @funongiwa/api db:migrate",
+    "e2e": "pnpm --filter @funongiwa/web e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^22.10.5",
+    "eslint": "^9.18.0",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^3.0.4"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "chainId": 91342,
+  "paramsVersion": "1.0.0",
+  "deployedAtBlock": 43379402,
+  "protocolConfig": "0x5b9983840c33b95b0faa12c1f282e8437cbb9c4a",
+  "timelock": "0xc5e43f0fcbf21a0539f05332f8cf6b53bea0e283",
+  "factory": "0x7d1b3977382a8b5e2bd7776d8c3f36559436f01a",
+  "feeSplitter": "0xd27cd14d8a46e84439eb5970a65f8bea92ca9917",
+  "buybackExecutor": "0x21050c752f2744393a174e49e5b259af61c496f9",
+  "retentionOracle": "0x23622c321ce8a2e3ce2303d782e9ecc23ae37c5c",
+  "implementations": {
+    "token": "0x6aea3e3abc82151afa0442251f569b0457285fe1",
+    "curve": "0x931324f4a53e56bc3df188f54d72334c09717a12",
+    "pool": "0xeaf72e081211d61174769b8447167c8b4ee2165e",
+    "vault": "0x0de1569817cf32de4f6511f68ab7f2d3c87ae6b6",
+    "vesting": "0x325dece0be55db8f5591e883fba7d01f5e67dbe5",
+    "rewards": "0xf3de918c69ab7e1dbf9243b26e27669b5327f77c",
+    "health": "0xf054448e4f8c6f7c89c5ef365d072df5e262d912"
+  }
+}

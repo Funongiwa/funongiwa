@@ -1,0 +1,31 @@
+groups:
+  - name: funongiwa-alerts
+    rules:
+      - alert: IndexerLagHigh
+        expr: funongiwa_indexer_block_lag > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Ponder indexer is lagging behind chain head by >20 blocks'
+      - alert: KeeperCircuitBreakerOpen
+        expr: funongiwa_keeper_circuit_open == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'A FunOnGiwa keeper circuit breaker tripped after 5 consecutive failures'
+      - alert: RetentionOracleStale
+        expr: (time() - funongiwa_retention_last_publish_ts) > 864000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Retention oracle has not published in over 10 days (stale threshold is 14d)'
+      - alert: KeeperLowEthBalance
+        expr: funongiwa_keeper_eth_balance < 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Keeper gas wallet below 0.05 ETH'

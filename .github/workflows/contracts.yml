@@ -1,0 +1,73 @@
+name: Contracts
+
+on:
+  push:
+    branches: [main]
+    paths: ['contracts/**', 'packages/config/params.json']
+  pull_request:
+    paths: ['contracts/**', 'packages/config/params.json']
+
+jobs:
+  foundry:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    env:
+      FOUNDRY_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - name: Check Solidity formatting
+        run: forge fmt --check
+      - name: Build contracts
+        run: forge build --sizes
+      - name: Run unit, fuzz (1000 runs), integration, and invariant (256x50) tests
+        run: forge test -vvv
+      - name: Enforce >=95% line coverage gate on contracts/src/
+        run: |
+          forge coverage --report lcov --no-match-path "script/*"
+          python3 - <<'PY'
+          from pathlib import Path
+          lcov = Path("lcov.info").read_text()
+          total = 0
+          hit = 0
+          in_src = False
+          for line in lcov.splitlines():
+              if line.startswith("SF:"):
+                  path = line[3:].replace("\\", "/")
+                  in_src = path.startswith("src/") or "/src/" in path
+              elif in_src and line.startswith("DA:"):
+                  total += 1
+                  if int(line.split(",")[1]) > 0:
+                      hit += 1
+          pct = (hit / total * 100.0) if total else 0.0
+          print(f"contracts/src/ line coverage: {hit}/{total} ({pct:.2f}%)")
+          assert pct >= 95.0, f"Coverage gate failed: {pct:.2f}% < 95.00%"
+          PY
+      - name: Verify gas snapshot
+        run: forge snapshot --check
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - name: Run Slither (fail on high/medium findings)
+        uses: crytic/slither-action@v0.4.0
+        with:
+          target: contracts
+          slither-args: '--foundry-ignore-compile=false --fail-medium --filter-paths "lib/|test/|script/"'
+      - name: Run Aderyn static analyzer
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/Cyfrin/aderyn/releases/latest/download/aderyn-installer.sh | sh
+          export PATH="$HOME/.cargo/bin:$HOME/.cyfrin/bin:$PATH"
+          aderyn contracts --src src --output contracts/aderyn-report.md --highs-only

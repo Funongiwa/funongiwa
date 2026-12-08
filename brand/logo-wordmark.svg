@@ -1,0 +1,13 @@
+<svg viewBox="0 0 420 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FunOnGiwa">
+  <g transform="translate(8, 0)">
+    <path d="M64 120V30a18 18 0 0 1 36 0v90z" fill="#FFD54A" stroke="#0E1424" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M35 120V58a18 18 0 0 1 36 0v62z" fill="#FF6A55" stroke="#0E1424" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M6 120V84a18 18 0 0 1 36 0v36z" fill="#7ED6BE" stroke="#0E1424" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="75" cy="32" r="2.8" fill="#0E1424"/>
+    <circle cx="89" cy="32" r="2.8" fill="#0E1424"/>
+    <path d="M74 42q8 8 16 0" fill="none" stroke="#0E1424" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <text x="128" y="80" font-family="Sora, Pretendard, sans-serif" font-size="48" letter-spacing="-1" fill="#0E1424">
+    <tspan font-weight="800">Fun</tspan><tspan font-weight="400">On</tspan><tspan font-weight="800">Giwa</tspan>
+  </text>
+</svg>
