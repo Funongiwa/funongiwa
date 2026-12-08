@@ -1,21 +1,24 @@
-/* FunOnGiwa Design System Tokens — Section 12.2
- * Brand palette: Ink #0E1424, Celadon #7ED6BE, Tile Coral #FF6A55, Sun #FFD54A, Cloud #FFFFFF, Slate #5B6578
- * Both hex custom properties (--*) and RGB channel properties (--*-rgb) are defined so Tailwind
- * opacity modifiers (e.g. bg-primary/20, bg-accent/15, bg-surface/95) compile cleanly in all themes.
+/* FunOnGiwa Design System Tokens — Playful-Pro Launchpad (Dark-First + Light Mode)
+ * Brand palette preserved 100%:
+ * Ink #0E1424 · Celadon #7ED6BE · Tile Coral #FF6A55 · Sun #FFD54A · Cloud #FFFFFF · Slate #5B6578
+ * Every semantic color defines both hex and RGB channel vars so Tailwind /opacity modifiers work.
  */
-:root {
-  --bg: #f9fafb;
-  --bg-rgb: 249 250 251;
-  --surface: #ffffff;
-  --surface-rgb: 255 255 255;
-  --surface-2: #f1f5f3;
-  --surface-2-rgb: 241 245 243;
-  --border: #dce3df;
-  --border-rgb: 220 227 223;
-  --text: #0e1424;
-  --text-rgb: 14 20 36;
-  --text-muted: #5b6578;
-  --text-muted-rgb: 91 101 120;
+
+/* Default flagship Dark Theme (Ink Obsidian) */
+:root,
+[data-theme='dark'] {
+  --bg: #0a0f1c;
+  --bg-rgb: 10 15 28;
+  --surface: #121a2e;
+  --surface-rgb: 18 26 46;
+  --surface-2: #19233d;
+  --surface-2-rgb: 25 35 61;
+  --border: #243152;
+  --border-rgb: 36 49 82;
+  --text: #f4f7fa;
+  --text-rgb: 244 247 250;
+  --text-muted: #9ba8be;
+  --text-muted-rgb: 155 168 190;
   --primary: #7ed6be;
   --primary-rgb: 126 214 190;
   --on-primary: #0e1424;
@@ -30,88 +33,65 @@
   --on-highlight-rgb: 14 20 36;
   --success: #2bb673;
   --success-rgb: 43 182 115;
-  --success-text: #146c45;
-  --success-text-rgb: 20 108 69;
+  --success-text: #6ee7b7;
+  --success-text-rgb: 110 231 183;
   --warning: #f5a623;
   --warning-rgb: 245 166 35;
-  --warning-text: #7a4b00;
-  --warning-text-rgb: 122 75 0;
+  --warning-text: #fcd34d;
+  --warning-text-rgb: 252 211 77;
   --danger: #e5484d;
   --danger-rgb: 229 72 77;
-  --danger-text: #a61b22;
-  --danger-text-rgb: 166 27 34;
-  --focus: #0e1424;
-  --focus-rgb: 14 20 36;
+  --danger-text: #ff9488;
+  --danger-text-rgb: 255 148 136;
+  --focus: #7ed6be;
+  --focus-rgb: 126 214 190;
   --grade-a: #2bb673;
   --grade-b: #7ed6be;
   --grade-c: #ffd54a;
   --grade-d: #f5a623;
   --grade-e: #f28b8f;
 
-  /* FeedLoop Do's & Don'ts: flat, crisp cards with zero heavy shadows */
-  --shadow-card: none;
-  --shadow-overlay: 0 8px 24px rgba(14, 20, 36, 0.12);
-  --motion-hover: 120ms;
-  --motion-state: 200ms;
-  --motion-sheet: 320ms;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px -16px rgba(0, 0, 0, 0.65);
+  --shadow-card-hover: 0 0 0 1px rgba(126, 214, 190, 0.25), 0 14px 32px -14px rgba(0, 0, 0, 0.75);
+  --shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --motion-hover: 150ms;
+  --motion-state: 220ms;
+  --motion-sheet: 300ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-[data-theme='dark'] {
-  --bg: #0e1424;
-  --bg-rgb: 14 20 36;
-  --surface: #151c30;
-  --surface-rgb: 21 28 48;
-  --surface-2: #1a2238;
-  --surface-2-rgb: 26 34 56;
-  --border: #2a3350;
-  --border-rgb: 42 51 80;
-  --text: #f4f7f5;
-  --text-rgb: 244 247 245;
-  --text-muted: #b9c2cf;
-  --text-muted-rgb: 185 194 207;
-  --success-text: #5fd9a0;
-  --success-text-rgb: 95 217 160;
-  --warning-text: #ffc15e;
-  --warning-text-rgb: 255 193 94;
-  --danger-text: #ff8a8e;
-  --danger-text-rgb: 255 138 142;
-  --focus: #f4f7f5;
-  --focus-rgb: 244 247 245;
-  --shadow-card: none;
-  --shadow-overlay: none;
-}
+/* Crisp Cloud Light Theme */
+[data-theme='light'] {
+  --bg: #f3f7f5;
+  --bg-rgb: 243 247 245;
+  --surface: #ffffff;
+  --surface-rgb: 255 255 255;
+  --surface-2: #ebf1ee;
+  --surface-2-rgb: 235 241 238;
+  --border: #d3dfda;
+  --border-rgb: 211 223 218;
+  --text: #0e1424;
+  --text-rgb: 14 20 36;
+  --text-muted: #4a566b;
+  --text-muted-rgb: 74 86 107;
+  --success-text: #126640;
+  --success-text-rgb: 18 102 64;
+  --warning-text: #7a4b00;
+  --warning-text-rgb: 122 75 0;
+  --danger-text: #a61b22;
+  --danger-text-rgb: 166 27 34;
+  --focus: #0e1424;
+  --focus-rgb: 14 20 36;
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0e1424;
-    --bg-rgb: 14 20 36;
-    --surface: #151c30;
-    --surface-rgb: 21 28 48;
-    --surface-2: #1a2238;
-    --surface-2-rgb: 26 34 56;
-    --border: #2a3350;
-    --border-rgb: 42 51 80;
-    --text: #f4f7f5;
-    --text-rgb: 244 247 245;
-    --text-muted: #b9c2cf;
-    --text-muted-rgb: 185 194 207;
-    --success-text: #5fd9a0;
-    --success-text-rgb: 95 217 160;
-    --warning-text: #ffc15e;
-    --warning-text-rgb: 255 193 94;
-    --danger-text: #ff8a8e;
-    --danger-text-rgb: 255 138 142;
-    --focus: #f4f7f5;
-    --focus-rgb: 244 247 245;
-    --shadow-card: none;
-    --shadow-overlay: none;
-  }
+  --shadow-card: 0 1px 2px rgba(14, 20, 36, 0.04);
+  --shadow-card-hover: 0 10px 28px -12px rgba(14, 20, 36, 0.14);
+  --shadow-overlay: 0 12px 32px rgba(14, 20, 36, 0.14);
 }
 
 html {
   background-color: var(--bg);
   color: var(--text);
+  scroll-behavior: smooth;
 }
 
 [lang='ko'] {
@@ -122,7 +102,24 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-/* Roof-tile arc background pattern at 4% opacity for hero areas only (Section 12.5) */
+.fog-card-surface {
+  box-shadow: var(--shadow-card);
+}
+
+.fog-card-interactive {
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--motion-hover) var(--ease-standard),
+    box-shadow var(--motion-hover) var(--ease-standard),
+    transform var(--motion-hover) var(--ease-standard);
+}
+
+.fog-card-interactive:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+/* Signature FunOnGiwa roof-tile arc + playful ambient Celadon/Coral/Sun hero mesh */
 .tile-hero-pattern {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32 A32 32 0 0 1 64 32' fill='none' stroke='%230E1424' stroke-opacity='0.04' stroke-width='2'/%3E%3C/svg%3E");
   background-size: 64px 32px;
@@ -130,19 +127,28 @@ html {
 
 [data-theme='dark'] .tile-hero-pattern,
 .tile-hero-pattern-ink {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32 A32 32 0 0 1 64 32' fill='none' stroke='%23FFFFFF' stroke-opacity='0.06' stroke-width='2'/%3E%3C/svg%3E");
-  background-size: 64px 32px;
+  background-color: #0e1424;
+  background-image:
+    radial-gradient(600px circle at 12% 0%, rgba(126, 214, 190, 0.16), transparent 55%),
+    radial-gradient(480px circle at 92% 15%, rgba(255, 106, 85, 0.14), transparent 55%),
+    radial-gradient(420px circle at 65% 110%, rgba(255, 213, 74, 0.1), transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32 A32 32 0 0 1 64 32' fill='none' stroke='%23FFFFFF' stroke-opacity='0.055' stroke-width='1.75'/%3E%3C/svg%3E");
+  background-size:
+    auto,
+    auto,
+    auto,
+    64px 32px;
 }
 
 @keyframes fog-shimmer {
   0% {
-    opacity: 0.55;
+    opacity: 0.5;
   }
   50% {
-    opacity: 1;
+    opacity: 0.95;
   }
   100% {
-    opacity: 0.55;
+    opacity: 0.5;
   }
 }
 
@@ -156,6 +162,12 @@ html {
     --motion-hover: 80ms;
     --motion-state: 100ms;
     --motion-sheet: 120ms;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  .fog-card-interactive:hover {
+    transform: none;
   }
   .fog-skeleton {
     animation: none;

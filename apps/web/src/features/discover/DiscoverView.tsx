@@ -1,10 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Flame, LayoutGrid, List, Search, TrendingUp, Vault } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Droplets,
+  Flame,
+  LayoutGrid,
+  List,
+  Radio,
+  Rocket,
+  Search,
+  TrendingUp,
+  Vault,
+  Wallet,
+} from 'lucide-react';
 import { PARAMS } from '@funongiwa/config';
 import type { TokenDetail, TokenSort, TokenSummary } from '@funongiwa/sdk/types';
 import {
@@ -29,6 +42,8 @@ interface PulseEntry {
   href?: string;
 }
 
+const FAUCET_URL = 'https://faucet.giwa.io';
+
 export function DiscoverView({ locale }: { locale: string }) {
   const t = useTranslations('discover');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
@@ -48,36 +63,12 @@ export function DiscoverView({ locale }: { locale: string }) {
       gradEth,
     });
   };
+
   const queryClient = useQueryClient();
   const [sort, setSort] = useState<TokenSort>('trending');
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'feed' | 'grid'>('feed');
-  const [pulseItems, setPulseItems] = useState<PulseEntry[]>([
-    {
-      id: 'init-1',
-      tag: 'graduated',
-      text: `${t('pulseGraduated', { sym: '$TILE' })} · 18.0% / 4.65 ETH`,
-      href: `/${locale}/token/0x1111111111111111111111111111111111111111`,
-    },
-    {
-      id: 'init-2',
-      tag: 'bonding',
-      text: `$CLAY · ${t('bondingSummary', { pct: '91.5', gradEth })}`,
-      href: `/${locale}/token/0x2222222222222222222222222222222222222222`,
-    },
-    {
-      id: 'init-3',
-      tag: 'bonding',
-      text: `$CLDN · ${t('bondingSummary', { pct: '65.0', gradEth })}`,
-      href: `/${locale}/token/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`,
-    },
-    {
-      id: 'init-4',
-      tag: 'launch',
-      text: `${t('pulseLaunched', { sym: '$KILN' })} · ${formatEth(PARAMS.MIN_SEED)} ETH`,
-      href: `/${locale}/token/0x4444444444444444444444444444444444444444`,
-    },
-  ]);
+  const [viewMode, setViewMode] = useState<'feed' | 'grid'>('grid');
+  const [livePulse, setLivePulse] = useState<PulseEntry[]>([]);
 
   useRealtimeSubscription(['feed:new', 'feed:graduated'], queryClient, (msg) => {
     const payload = msg.data as { symbol?: string; address?: string; token?: string };
@@ -90,7 +81,7 @@ export function DiscoverView({ locale }: { locale: string }) {
       text: isGrad ? t('pulseGraduated', { sym }) : t('pulseLaunched', { sym }),
       href: addr ? `/${locale}/token/${addr}` : undefined,
     };
-    setPulseItems((prev) => [next, ...prev].slice(0, 8));
+    setLivePulse((prev) => [next, ...prev].slice(0, 6));
   });
 
   const { data, isLoading } = useQuery({
@@ -126,7 +117,7 @@ export function DiscoverView({ locale }: { locale: string }) {
     staleTime: 5000,
   });
 
-  // Unfiltered snapshot for the right-hand context rail (Protocol Snapshot + About to Graduate)
+  // Unfiltered snapshot for Hero KPIs and Right Rail (Protocol Snapshot + About to Graduate + Pulse)
   const { data: allData } = useQuery({
     queryKey: ['tokens', 'trending', ''],
     queryFn: async () => {
@@ -149,46 +140,124 @@ export function DiscoverView({ locale }: { locale: string }) {
     .sort((a, b) => b.bondingProgressBps - a.bondingProgressBps)
     .slice(0, 3);
 
+  // Derive pulse entries strictly from live WebSocket events + real indexed tokens (never fake tokens)
+  const pulseItems = useMemo<PulseEntry[]>(() => {
+    const derived: PulseEntry[] = allItems.slice(0, 5).map((tok) => {
+      const sym = `$${tok.symbol}`;
+      if (tok.phase === 'graduated') {
+        return {
+          id: `tok-${tok.address}`,
+          tag: 'graduated',
+          text: `${t('pulseGraduated', { sym })} · ${formatBpsPercent(tok.floorRatioBps)} / ${formatEth(tok.vaultEth)} ETH`,
+          href: `/${locale}/token/${tok.address}`,
+        };
+      }
+      if (tok.bondingProgressBps >= 5000) {
+        return {
+          id: `tok-${tok.address}`,
+          tag: 'bonding',
+          text: `${sym} · ${t('bondingSummary', {
+            pct: (tok.bondingProgressBps / 100).toFixed(1),
+            gradEth,
+          })}`,
+          href: `/${locale}/token/${tok.address}`,
+        };
+      }
+      return {
+        id: `tok-${tok.address}`,
+        tag: 'launch',
+        text: `${t('pulseLaunched', { sym })} · ${formatEth(tok.seedWei)} ETH`,
+        href: `/${locale}/token/${tok.address}`,
+      };
+    });
+    return [...livePulse, ...derived].slice(0, 5);
+  }, [allItems, gradEth, livePulse, locale, t]);
+
+  const isBrandNewNetwork = !isLoading && allItems.length === 0 && !search.trim();
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* Compact Ink brand header bar — keeps the feed immediately above the fold */}
-      <section className="tile-hero-pattern-ink rounded-md border border-border bg-ink px-4 py-4 text-cloud md:px-6 md:py-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
+    <div className="flex flex-col gap-5">
+      {/* Layered Playful-Pro Hero with integrated live protocol KPI ribbon */}
+      <section className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-6 text-cloud shadow-md md:px-7 md:py-7">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 max-w-2xl">
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-              <span className="inline-flex items-center gap-1 rounded-pill border border-celadon/40 bg-celadon/15 px-2 py-0.5 text-celadon">
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-celadon/40 bg-celadon/15 px-2.5 py-0.5 text-celadon">
                 <span className="h-1.5 w-1.5 rounded-full bg-celadon" aria-hidden="true" />
                 {t('pillCurve')}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-pill border border-coral/40 bg-coral/15 px-2 py-0.5 text-coral">
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-coral/40 bg-coral/15 px-2.5 py-0.5 text-coral">
                 <span className="h-1.5 w-1.5 rounded-full bg-coral" aria-hidden="true" />
                 {t('pillPool')}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-pill border border-sun/40 bg-sun/15 px-2 py-0.5 text-sun">
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-sun/40 bg-sun/15 px-2.5 py-0.5 text-sun">
                 <span className="h-1.5 w-1.5 rounded-full bg-sun" aria-hidden="true" />
                 {t('pillVault')}
               </span>
             </div>
-            <h1 className="mt-2 font-display text-2xl font-extrabold leading-tight text-cloud md:text-3xl">
+
+            <h1 className="mt-3 font-display text-2xl font-extrabold leading-tight tracking-tight text-cloud sm:text-3xl md:text-4xl">
               {t('title')}
             </h1>
-            <p className="mt-1 text-sm text-[#B9C2CF]">{t('subtitle')}</p>
+            <p className="mt-2 text-sm leading-relaxed text-[#C4CEDD]">{t('subtitle')}</p>
           </div>
-          <Link href={`/${locale}/create`} className="shrink-0">
-            <Button variant="primary" size="md">
-              {t('createFirst')}
-            </Button>
-          </Link>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <Link href={`/${locale}/create`}>
+              <Button variant="primary" size="lg">
+                <Rocket className="h-4 w-4" aria-hidden="true" />
+                <span>{t('createFirst')}</span>
+              </Button>
+            </Link>
+            <Link
+              href={`/${locale}/docs`}
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-white/20 bg-white/10 px-4 text-sm font-semibold text-cloud transition-colors hover:bg-white/15"
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              <span>{t('docsCta')}</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Integrated live telemetry KPI ribbon */}
+        <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4 sm:grid-cols-4">
+          <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2.5">
+            <span className="block text-[11px] font-medium text-[#B9C2CF]">{t('liveTokens')}</span>
+            <span className="mt-0.5 block font-mono text-lg font-extrabold tabular-nums text-cloud">
+              {allItems.length}
+            </span>
+          </div>
+          <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2.5">
+            <span className="block text-[11px] font-medium text-[#B9C2CF]">{t('graduated')}</span>
+            <span className="mt-0.5 block font-mono text-lg font-extrabold tabular-nums text-celadon">
+              {graduatedCount}
+            </span>
+          </div>
+          <div className="rounded-md border border-sun/25 bg-sun/10 px-3 py-2.5">
+            <span className="block text-[11px] font-medium text-[#E5E9F0]">
+              {t('totalVaultEth')}
+            </span>
+            <span className="mt-0.5 block font-mono text-lg font-extrabold tabular-nums text-sun">
+              {formatEth(totalVaultWei)} ETH
+            </span>
+          </div>
+          <div className="rounded-md border border-celadon/25 bg-celadon/10 px-3 py-2.5">
+            <span className="block text-[11px] font-medium text-[#E5E9F0]">{t('volume24h')}</span>
+            <span className="mt-0.5 block font-mono text-lg font-extrabold tabular-nums text-cloud">
+              {formatEth(totalVol24hWei)} ETH
+            </span>
+          </div>
         </div>
       </section>
 
-      {/* FeedLoop 2-column content-first layout: Scrollable Feed + Sticky Context Rail */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex flex-col gap-3 lg:col-span-8">
+      {/* Main 2-column FeedLoop layout: Scannable Launch Grid/Feed + Sticky Context Rail */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="flex flex-col gap-3.5 lg:col-span-8">
           <h2 className="sr-only">{t('sortAria')}</h2>
-          {/* Compact Feed Control Card: Search + View Switcher + Sort Tabs */}
+
+          {/* Unified Control Bar: Search + Layout Switcher + Sort Tabs */}
           <Card className="flex flex-col gap-3" padded={false}>
-            <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+            <div className="flex flex-wrap items-center gap-2 px-3.5 pt-3.5">
               <div className="relative min-w-0 flex-1">
                 <label htmlFor="discover-search" className="sr-only">
                   {t('searchPlaceholder')}
@@ -203,41 +272,45 @@ export function DiscoverView({ locale }: { locale: string }) {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t('searchPlaceholder')}
-                  className="h-[44px] w-full rounded-sm border border-border bg-bg pl-9 pr-3 text-sm text-text placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  className="h-[44px] w-full rounded-md border border-border bg-bg pl-9 pr-3 text-sm text-text placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 />
               </div>
 
               <div
-                className="flex items-center rounded-sm border border-border bg-surface-2 p-0.5"
+                className="flex items-center rounded-md border border-border bg-surface-2 p-0.5"
                 role="group"
                 aria-label={t('feedLayoutAria')}
               >
-                <button
-                  type="button"
-                  onClick={() => setViewMode('feed')}
-                  aria-pressed={viewMode === 'feed'}
-                  aria-label={t('feedViewAria')}
-                  className={`inline-flex h-[40px] w-[44px] items-center justify-center rounded-sm transition-colors ${
-                    viewMode === 'feed' ? 'bg-surface text-text' : 'text-muted hover:text-text'
-                  }`}
-                >
-                  <List className="h-4 w-4" aria-hidden="true" />
-                </button>
                 <button
                   type="button"
                   onClick={() => setViewMode('grid')}
                   aria-pressed={viewMode === 'grid'}
                   aria-label={t('gridViewAria')}
                   className={`inline-flex h-[40px] w-[44px] items-center justify-center rounded-sm transition-colors ${
-                    viewMode === 'grid' ? 'bg-surface text-text' : 'text-muted hover:text-text'
+                    viewMode === 'grid'
+                      ? 'bg-surface text-text shadow-sm'
+                      : 'text-muted hover:text-text'
                   }`}
                 >
                   <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('feed')}
+                  aria-pressed={viewMode === 'feed'}
+                  aria-label={t('feedViewAria')}
+                  className={`inline-flex h-[40px] w-[44px] items-center justify-center rounded-sm transition-colors ${
+                    viewMode === 'feed'
+                      ? 'bg-surface text-text shadow-sm'
+                      : 'text-muted hover:text-text'
+                  }`}
+                >
+                  <List className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
-            <div className="px-3">
+            <div className="px-3.5">
               <Tabs
                 ariaLabel={t('sortAria')}
                 activeId={sort}
@@ -255,13 +328,64 @@ export function DiscoverView({ locale }: { locale: string }) {
             </div>
           </Card>
 
-          {/* Main Uniform Feed Cards */}
+          {/* Main Token Grid / Stream / First-Launch Onboarding */}
           {isLoading ? (
-            <div className="flex flex-col gap-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-44 w-full rounded-md" />
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-52 w-full rounded-lg" />
               ))}
             </div>
+          ) : isBrandNewNetwork ? (
+            <Card className="flex flex-col gap-5 p-6">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  <span className="h-2 w-7 rounded-pill bg-celadon" />
+                  <span className="h-2 w-5 rounded-pill bg-coral" />
+                  <span className="h-2 w-3.5 rounded-pill bg-sun" />
+                </div>
+                <h3 className="font-display text-xl font-extrabold text-text">
+                  {t('emptyLiveTitle')}
+                </h3>
+                <p className="text-sm leading-relaxed text-muted">{t('emptyLiveBody')}</p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-2/80 p-3.5">
+                  <Wallet className="h-4 w-4 text-text" aria-hidden="true" />
+                  <p className="font-display text-sm font-bold text-text">{t('step1Title')}</p>
+                  <p className="text-xs leading-relaxed text-muted">{t('step1Body')}</p>
+                </div>
+                <div className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-2/80 p-3.5">
+                  <Droplets className="h-4 w-4 text-text" aria-hidden="true" />
+                  <p className="font-display text-sm font-bold text-text">{t('step2Title')}</p>
+                  <p className="text-xs leading-relaxed text-muted">{t('step2Body')}</p>
+                </div>
+                <div className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-2/80 p-3.5">
+                  <Rocket className="h-4 w-4 text-text" aria-hidden="true" />
+                  <p className="font-display text-sm font-bold text-text">{t('step3Title')}</p>
+                  <p className="text-xs leading-relaxed text-muted">{t('step3Body')}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link href={`/${locale}/create`}>
+                  <Button variant="primary" size="lg">
+                    <Rocket className="h-4 w-4" aria-hidden="true" />
+                    <span>{t('createFirst')}</span>
+                  </Button>
+                </Link>
+                <a
+                  href={FAUCET_URL}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-border bg-surface-2 px-4 text-sm font-semibold text-text transition-colors hover:bg-surface"
+                >
+                  <Droplets className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('faucetCta')}</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </div>
+            </Card>
           ) : items.length === 0 ? (
             <EmptyState
               message={t('empty')}
@@ -271,8 +395,19 @@ export function DiscoverView({ locale }: { locale: string }) {
                 </Link>
               }
             />
-          ) : viewMode === 'feed' ? (
-            <div className="flex flex-col gap-3">
+          ) : viewMode === 'grid' ? (
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {items.map((tok) => (
+                <TokenCard
+                  key={tok.address}
+                  token={tok}
+                  href={`/${locale}/token/${tok.address}`}
+                  locale={uiLocale}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3.5">
               {items.map((tok) => (
                 <TokenFeedCard
                   key={tok.address}
@@ -283,109 +418,72 @@ export function DiscoverView({ locale }: { locale: string }) {
                 />
               ))}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {items.map((tok) => (
-                <TokenCard
-                  key={tok.address}
-                  token={tok}
-                  href={`/${locale}/token/${tok.address}`}
-                  locale={uiLocale}
-                />
-              ))}
-            </div>
           )}
         </div>
 
-        {/* Sticky FeedLoop Right Context Rail */}
-        <aside className="flex flex-col gap-3 lg:col-span-4">
-          <div className="flex flex-col gap-3 lg:sticky lg:top-[72px]">
+        {/* Sticky Context Rail: Live Pulse + About to Graduate + Protocol Snapshot */}
+        <aside className="flex flex-col gap-3.5 lg:col-span-4">
+          <div className="flex flex-col gap-3.5 lg:sticky lg:top-[76px]">
             {/* 1. Live Pulse Stream */}
             <Card className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-pill bg-primary px-2.5 py-0.5 font-mono text-[11px] font-bold text-on-primary">
-                  <span className="h-1.5 w-1.5 rounded-full bg-coral" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 rounded-pill bg-primary px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-on-primary">
+                  <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />
                   {t('livePulse')}
                 </span>
-                <span className="text-xs text-muted">{t('onChainStream')}</span>
+                <span className="inline-flex items-center gap-1 text-xs text-muted">
+                  <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t('onChainStream')}</span>
+                </span>
               </div>
 
-              <ul aria-live="polite" className="divide-y divide-border">
-                {pulseItems.slice(0, 5).map((entry) => {
-                  const dotColor =
-                    entry.tag === 'graduated'
-                      ? 'bg-sun'
-                      : entry.tag === 'bonding'
-                        ? 'bg-celadon'
-                        : 'bg-coral';
-                  const rowBody = (
-                    <span className="flex min-h-[44px] items-center gap-2.5 py-1.5 text-xs text-text">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`}
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 flex-1 leading-snug">{entry.text}</span>
-                    </span>
-                  );
-                  return (
-                    <li key={entry.id}>
-                      {entry.href ? (
-                        <Link
-                          href={entry.href}
-                          className="block rounded-sm transition-colors hover:bg-surface-2/70"
-                        >
-                          {rowBody}
-                        </Link>
-                      ) : (
-                        rowBody
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              {pulseItems.length === 0 ? (
+                <div className="flex items-center gap-2.5 rounded-md border border-border/80 bg-surface-2/70 px-3 py-3 text-xs text-muted">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-celadon" aria-hidden="true" />
+                  <span className="leading-relaxed">{t('pulseEmpty')}</span>
+                </div>
+              ) : (
+                <ul aria-live="polite" className="divide-y divide-border/80">
+                  {pulseItems.map((entry) => {
+                    const dotColor =
+                      entry.tag === 'graduated'
+                        ? 'bg-sun'
+                        : entry.tag === 'bonding'
+                          ? 'bg-celadon'
+                          : 'bg-coral';
+                    const rowBody = (
+                      <span className="flex min-h-[44px] items-center gap-2.5 px-1.5 py-1.5 text-xs text-text">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 leading-snug">{entry.text}</span>
+                      </span>
+                    );
+                    return (
+                      <li key={entry.id}>
+                        {entry.href ? (
+                          <Link
+                            href={entry.href}
+                            className="block rounded-sm transition-colors hover:bg-surface-2/80"
+                          >
+                            {rowBody}
+                          </Link>
+                        ) : (
+                          rowBody
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </Card>
 
-            {/* 2. Protocol Snapshot */}
-            <Card className="flex flex-col gap-3">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                <Vault className="h-4 w-4 text-text" aria-hidden="true" />
-                <span>{t('protocolSnapshot')}</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-sm bg-surface-2 p-2.5">
-                  <span className="block text-[11px] text-muted">{t('liveTokens')}</span>
-                  <span className="mt-0.5 block font-mono text-base font-bold tabular-nums text-text">
-                    {allItems.length}
-                  </span>
-                </div>
-                <div className="rounded-sm bg-surface-2 p-2.5">
-                  <span className="block text-[11px] text-muted">{t('graduated')}</span>
-                  <span className="mt-0.5 block font-mono text-base font-bold tabular-nums text-text">
-                    {graduatedCount}
-                  </span>
-                </div>
-                <div className="rounded-sm border border-highlight/40 bg-highlight/20 p-2.5">
-                  <span className="block text-[11px] font-medium text-text">
-                    {t('totalVaultEth')}
-                  </span>
-                  <span className="mt-0.5 block font-mono text-base font-bold tabular-nums text-text">
-                    {formatEth(totalVaultWei)} ETH
-                  </span>
-                </div>
-                <div className="rounded-sm border border-primary/40 bg-primary/15 p-2.5">
-                  <span className="block text-[11px] font-medium text-text">{t('volume24h')}</span>
-                  <span className="mt-0.5 block font-mono text-base font-bold tabular-nums text-text">
-                    {formatEth(totalVol24hWei)} ETH
-                  </span>
-                </div>
-              </div>
-            </Card>
-
-            {/* 3. About to Graduate Spotlight */}
+            {/* 2. About to Graduate Spotlight */}
             {graduatingSoon.length > 0 ? (
               <Card className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
                     <Flame className="h-4 w-4 text-danger-text" aria-hidden="true" />
                     <span>{t('closestToGrad', { gradEth })}</span>
                   </span>
@@ -399,7 +497,7 @@ export function DiscoverView({ locale }: { locale: string }) {
                       <Link
                         key={tok.address}
                         href={`/${locale}/token/${tok.address}`}
-                        className="flex min-h-[52px] flex-col justify-center gap-1.5 rounded-sm border border-border bg-surface-2/60 px-3 py-2 transition-colors hover:border-text/30 hover:bg-surface-2"
+                        className="flex min-h-[54px] flex-col justify-center gap-1.5 rounded-md border border-border bg-surface-2/70 px-3 py-2 transition-colors hover:border-primary/60 hover:bg-surface-2"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
@@ -412,13 +510,13 @@ export function DiscoverView({ locale }: { locale: string }) {
                             <span className="truncate text-xs font-bold text-text">{tok.name}</span>
                             <span className="font-mono text-[11px] text-muted">${tok.symbol}</span>
                           </div>
-                          <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-text">
+                          <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-text">
                             {pct.toFixed(1)}%
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-pill bg-border/60">
                           <div
-                            className="h-full rounded-pill bg-primary"
+                            className="h-full rounded-pill bg-gradient-to-r from-celadon to-sun"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -428,6 +526,42 @@ export function DiscoverView({ locale }: { locale: string }) {
                 </div>
               </Card>
             ) : null}
+
+            {/* 3. Protocol Snapshot */}
+            <Card className="flex flex-col gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+                <Vault className="h-4 w-4 text-text" aria-hidden="true" />
+                <span>{t('protocolSnapshot')}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-md bg-surface-2/80 p-2.5">
+                  <span className="block text-[11px] text-muted">{t('liveTokens')}</span>
+                  <span className="mt-0.5 block font-mono text-base font-extrabold tabular-nums text-text">
+                    {allItems.length}
+                  </span>
+                </div>
+                <div className="rounded-md bg-surface-2/80 p-2.5">
+                  <span className="block text-[11px] text-muted">{t('graduated')}</span>
+                  <span className="mt-0.5 block font-mono text-base font-extrabold tabular-nums text-text">
+                    {graduatedCount}
+                  </span>
+                </div>
+                <div className="rounded-md border border-highlight/35 bg-highlight/15 p-2.5">
+                  <span className="block text-[11px] font-medium text-text">
+                    {t('totalVaultEth')}
+                  </span>
+                  <span className="mt-0.5 block font-mono text-base font-extrabold tabular-nums text-text">
+                    {formatEth(totalVaultWei)} ETH
+                  </span>
+                </div>
+                <div className="rounded-md border border-primary/35 bg-primary/15 p-2.5">
+                  <span className="block text-[11px] font-medium text-text">{t('volume24h')}</span>
+                  <span className="mt-0.5 block font-mono text-base font-extrabold tabular-nums text-text">
+                    {formatEth(totalVol24hWei)} ETH
+                  </span>
+                </div>
+              </div>
+            </Card>
           </div>
         </aside>
       </div>

@@ -184,7 +184,7 @@ export async function DocsView({ locale }: { locale: string }) {
   return (
     <div className="flex flex-col gap-5">
       {/* Compact Brand Hero Banner */}
-      <section className="tile-hero-pattern-ink rounded-md border border-border bg-ink px-5 py-5 text-cloud">
+      <section className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-6 text-cloud md:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
@@ -235,7 +235,7 @@ export async function DocsView({ locale }: { locale: string }) {
       {/* 2-Column FeedLoop Layout: Sticky TOC + Documentation Stream */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <aside className="hidden lg:col-span-3 lg:block">
-          <div className="sticky top-[72px] flex flex-col gap-3">
+          <div className="sticky top-[76px] flex flex-col gap-3">
             <Card className="flex flex-col gap-1.5">
               <p className="px-2 pb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
                 {t('tocHeading')}

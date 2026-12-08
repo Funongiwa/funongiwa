@@ -31,7 +31,7 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <div className="tile-hero-pattern-ink rounded-md border border-border bg-ink px-5 py-4 text-cloud">
+      <div className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-5 text-cloud md:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="font-display text-2xl font-extrabold text-cloud md:text-3xl">

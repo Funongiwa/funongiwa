@@ -16,8 +16,23 @@ import type {
   TokenSummary,
 } from '@funongiwa/sdk/types';
 
-export const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://127.0.0.1:4000';
-export const WS_URL = process.env['NEXT_PUBLIC_WS_URL'] ?? 'ws://127.0.0.1:4000/ws';
+const isRailwayServer =
+  typeof window === 'undefined' &&
+  Boolean(process.env['RAILWAY_ENVIRONMENT'] || process.env['RAILWAY_SERVICE_ID']);
+const isRemoteBrowser =
+  typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1';
+
+const LIVE_TESTNET_API_FALLBACK = 'https://api-production-cdf9c643.up.railway.app';
+const LIVE_TESTNET_WS_FALLBACK = 'wss://api-production-cdf9c643.up.railway.app/ws';
+
+export const API_URL =
+  process.env['NEXT_PUBLIC_API_URL'] ??
+  (isRemoteBrowser || isRailwayServer ? LIVE_TESTNET_API_FALLBACK : 'http://127.0.0.1:4000');
+export const WS_URL =
+  process.env['NEXT_PUBLIC_WS_URL'] ??
+  (isRemoteBrowser || isRailwayServer ? LIVE_TESTNET_WS_FALLBACK : 'ws://127.0.0.1:4000/ws');
 
 async function fetchJson<T>(path: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {

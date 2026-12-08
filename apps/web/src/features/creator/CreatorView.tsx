@@ -4,8 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Rocket, Wallet } from 'lucide-react';
 import { parseEther } from 'viem';
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { useAccount, useConnect, usePublicClient, useWriteContract } from 'wagmi';
 import { PARAMS } from '@funongiwa/config';
 import { feeSplitterAbi, floorVaultAbi } from '@funongiwa/sdk/abi';
 import { decodeContractError } from '@funongiwa/sdk/errors';
@@ -20,6 +21,7 @@ import {
   HealthMeter,
   ModalSheet,
   Stat,
+  TokenAvatar,
 } from '@funongiwa/ui';
 import { getCreatorDashboard, getTokenDetail } from '../../lib/api.js';
 import { getActiveDeployment } from '../../lib/chain.js';
@@ -29,6 +31,7 @@ export function CreatorView({ locale }: { locale: string }) {
   const t = useTranslations('creator');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
   const { address } = useAccount();
+  const { connect, connectors } = useConnect();
   const publicClient = usePublicClient();
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
@@ -38,12 +41,21 @@ export function CreatorView({ locale }: { locale: string }) {
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [topUpToken, setTopUpToken] = useState<{ address: string; symbol: string } | null>(null);
   const [topUpEth, setTopUpEth] = useState('0.5');
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
 
   const { data } = useQuery({
     queryKey: ['creator-dashboard', address],
     queryFn: () => getCreatorDashboard(address!),
     enabled: Boolean(address),
   });
+
+  const openConnect = () => {
+    if (connectors.length > 1) {
+      setWalletModalOpen(true);
+    } else if (connectors[0]) {
+      connect({ connector: connectors[0] });
+    }
+  };
 
   const handleClaimCreator = async (tokenAddress: string) => {
     if (!address || !publicClient || !deployment) return;
@@ -95,98 +107,161 @@ export function CreatorView({ locale }: { locale: string }) {
     }
   };
 
-  if (!address) {
-    return <EmptyState message={t('connectEmpty')} />;
-  }
-
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-extrabold text-text">{t('title')}</h1>
-        <Link href={`/${locale}/create`}>
-          <Button variant="primary">{t('launchAnother')}</Button>
-        </Link>
+    <div className="flex flex-col gap-5">
+      <div className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-5 text-cloud md:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-extrabold text-cloud md:text-3xl">
+              {t('title')}
+            </h1>
+            <p className="mt-1 text-sm text-[#C4CEDD]">{t('subtitle')}</p>
+          </div>
+          <Link href={`/${locale}/create`} className="shrink-0">
+            <Button variant="primary" size="md">
+              <Rocket className="h-4 w-4" aria-hidden="true" />
+              <span>{address ? t('launchAnother') : t('launchToken')}</span>
+            </Button>
+          </Link>
+        </div>
       </div>
 
-      <Card className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Stat
-          label={t('claimableEarnings')}
-          value={`${formatEth(data?.totalClaimableWei ?? '0')} ETH`}
-        />
-        <Stat label={t('totalEarned')} value={`${formatEth(data?.totalEarnedWei ?? '0')} ETH`} />
-        <Stat
-          label={t('unearnedToVault')}
-          value={`${formatEth(data?.totalUnearnedToVaultWei ?? '0')} ETH`}
-          subtext={t('unearnedSubtext', {
-            days: PARAMS.RETENTION_WINDOW_DAYS,
-            maxPct: PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100,
-          })}
-        />
-      </Card>
-
-      {!data || data.tokens.length === 0 ? (
+      {!address ? (
         <EmptyState
-          message={t('noTokens')}
+          title={t('connectTitle')}
+          message={t('connectEmpty')}
           action={
-            <Link href={`/${locale}/create`}>
-              <Button variant="primary">{t('launchToken')}</Button>
-            </Link>
+            <>
+              <Button variant="primary" size="lg" onClick={openConnect}>
+                <Wallet className="h-4 w-4" aria-hidden="true" />
+                <span>{t('connectBtn')}</span>
+              </Button>
+              <Link href={`/${locale}/create`}>
+                <Button variant="secondary" size="lg">
+                  <Rocket className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('launchToken')}</span>
+                </Button>
+              </Link>
+            </>
           }
         />
       ) : (
-        <div className="flex flex-col gap-4">
-          {data.tokens.map((item) => (
-            <Card key={item.token.address} className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Link
-                  href={`/${locale}/token/${item.token.address}`}
-                  className="font-display text-lg font-extrabold text-text hover:underline"
-                >
-                  {item.token.name} (${item.token.symbol})
+        <>
+          <Card className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-md border border-primary/35 bg-primary/15 p-3.5">
+              <Stat
+                label={t('claimableEarnings')}
+                value={`${formatEth(data?.totalClaimableWei ?? '0')} ETH`}
+              />
+            </div>
+            <div className="rounded-md bg-surface-2/80 p-3.5">
+              <Stat
+                label={t('totalEarned')}
+                value={`${formatEth(data?.totalEarnedWei ?? '0')} ETH`}
+              />
+            </div>
+            <div className="rounded-md border border-highlight/35 bg-highlight/15 p-3.5">
+              <Stat
+                label={t('unearnedToVault')}
+                value={`${formatEth(data?.totalUnearnedToVaultWei ?? '0')} ETH`}
+                subtext={t('unearnedSubtext', {
+                  days: PARAMS.RETENTION_WINDOW_DAYS,
+                  maxPct: PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100,
+                })}
+              />
+            </div>
+          </Card>
+
+          {!data || data.tokens.length === 0 ? (
+            <EmptyState
+              message={t('noTokens')}
+              action={
+                <Link href={`/${locale}/create`}>
+                  <Button variant="primary">
+                    <Rocket className="h-4 w-4" aria-hidden="true" />
+                    <span>{t('launchToken')}</span>
+                  </Button>
                 </Link>
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busyToken === item.token.address}
-                    onClick={() =>
-                      setTopUpToken({ address: item.token.address, symbol: item.token.symbol })
-                    }
-                  >
-                    {t('topUpFloor')}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    loading={busyToken === item.token.address}
-                    disabled={BigInt(item.accruedFeesWei) === 0n}
-                    onClick={() => void handleClaimCreator(item.token.address)}
-                  >
-                    {t('claimEth', { eth: formatEth(item.accruedFeesWei) })}
-                  </Button>
-                </div>
-              </div>
+              }
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              {data.tokens.map((item) => (
+                <Card key={item.token.address} className="flex flex-col gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Link
+                      href={`/${locale}/token/${item.token.address}`}
+                      className="flex items-center gap-3 hover:underline"
+                    >
+                      <TokenAvatar
+                        symbol={item.token.symbol}
+                        name={item.token.name}
+                        imageUrl={item.token.imageUrl}
+                        size={40}
+                      />
+                      <div>
+                        <span className="block font-display text-lg font-extrabold text-text">
+                          {item.token.name}
+                        </span>
+                        <span className="font-mono text-xs text-muted">${item.token.symbol}</span>
+                      </div>
+                    </Link>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyToken === item.token.address}
+                        onClick={() =>
+                          setTopUpToken({ address: item.token.address, symbol: item.token.symbol })
+                        }
+                      >
+                        {t('topUpFloor')}
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        loading={busyToken === item.token.address}
+                        disabled={BigInt(item.accruedFeesWei) === 0n}
+                        onClick={() => void handleClaimCreator(item.token.address)}
+                      >
+                        {t('claimEth', { eth: formatEth(item.accruedFeesWei) })}
+                      </Button>
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Stat
-                  label={t('statRetention', { days: PARAMS.RETENTION_WINDOW_DAYS })}
-                  value={formatBpsPercent(item.retentionBps)}
-                />
-                <Stat label={t('statFeeTier')} value={formatBpsPercent(item.creatorFeeShareBps)} />
-                <Stat
-                  label={t('statVested')}
-                  value={formatTokenCompact(item.vestedWei, uiLocale)}
-                />
-                <Stat
-                  label={t('statUnvested')}
-                  value={formatTokenCompact(item.unvestedWei, uiLocale)}
-                />
-              </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-md bg-surface-2/80 p-3">
+                      <Stat
+                        label={t('statRetention', { days: PARAMS.RETENTION_WINDOW_DAYS })}
+                        value={formatBpsPercent(item.retentionBps)}
+                      />
+                    </div>
+                    <div className="rounded-md bg-surface-2/80 p-3">
+                      <Stat
+                        label={t('statFeeTier')}
+                        value={formatBpsPercent(item.creatorFeeShareBps)}
+                      />
+                    </div>
+                    <div className="rounded-md bg-surface-2/80 p-3">
+                      <Stat
+                        label={t('statVested')}
+                        value={formatTokenCompact(item.vestedWei, uiLocale)}
+                      />
+                    </div>
+                    <div className="rounded-md bg-surface-2/80 p-3">
+                      <Stat
+                        label={t('statUnvested')}
+                        value={formatTokenCompact(item.unvestedWei, uiLocale)}
+                      />
+                    </div>
+                  </div>
 
-              <HealthMeter state={item.healthState} daysToNext={item.daysToNextState} />
-            </Card>
-          ))}
-        </div>
+                  <HealthMeter state={item.healthState} daysToNext={item.daysToNextState} />
+                </Card>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <ModalSheet
@@ -195,7 +270,7 @@ export function CreatorView({ locale }: { locale: string }) {
         title={t('topUpTitle', { symbol: topUpToken?.symbol ?? '' })}
       >
         <div className="flex flex-col gap-4">
-          <p className="text-xs text-muted">
+          <p className="text-xs leading-relaxed text-muted">
             {t('topUpDesc', { pct: PARAMS.TOPUP_RECOVER_BPS / 100 })}
           </p>
           <AmountInput
@@ -219,6 +294,28 @@ export function CreatorView({ locale }: { locale: string }) {
           >
             {t('confirmTopUp')}
           </Button>
+        </div>
+      </ModalSheet>
+
+      <ModalSheet
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+        title={t('connectBtn')}
+      >
+        <div className="flex flex-col gap-2">
+          {connectors.map((c) => (
+            <Button
+              key={c.uid}
+              variant="secondary"
+              size="lg"
+              onClick={() => {
+                connect({ connector: c });
+                setWalletModalOpen(false);
+              }}
+            >
+              {c.name}
+            </Button>
+          ))}
         </div>
       </ModalSheet>
     </div>

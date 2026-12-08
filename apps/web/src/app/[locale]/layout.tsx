@@ -57,10 +57,17 @@ export default async function LocaleLayout({
   return (
     <html
       lang={locale}
+      data-theme="dark"
       className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body className="font-sans antialiased">
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('fog-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}",
+          }}
+        />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Providers>
             <AppShell locale={locale}>{children}</AppShell>

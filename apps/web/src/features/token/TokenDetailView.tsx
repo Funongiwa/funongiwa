@@ -5,7 +5,16 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Copy, ExternalLink, ShieldAlert } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Copy,
+  ExternalLink,
+  Share2,
+  ShieldAlert,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
 import { formatUnits, parseEther, parseSignature } from 'viem';
 import {
   useAccount,
@@ -39,6 +48,7 @@ import {
   HealthMeter,
   HoldersBar,
   ModalSheet,
+  shortAddress,
   Skeleton,
   Stat,
   Tabs,
@@ -184,6 +194,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
 
   const activeToken = token ?? DEMO_TOKENS[0]!;
   const quote = useTradeQuote(activeToken, side, sellVenue, amount);
+  const isUp = activeToken.priceChange24hBps >= 0;
 
   // Preselect better sell route (Market vs Floor) once when entering Sell mode for a token
   // without overriding manual user clicks between Market and Floor (Section 12.9).
@@ -429,17 +440,28 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
     onSubmit: executeTrade,
   };
 
+  const contractEntries = [
+    { label: 'Token', addr: activeToken.address },
+    { label: 'BondingCurve', addr: activeToken.contracts.curve },
+    { label: 'Official Pool', addr: activeToken.contracts.pool },
+    { label: 'FloorVault', addr: activeToken.contracts.vault },
+    { label: 'CreatorVesting', addr: activeToken.contracts.vesting },
+    { label: 'HolderRewards', addr: activeToken.contracts.rewards },
+    { label: 'HealthMonitor', addr: activeToken.contracts.health },
+  ];
+
   return (
     <div className="flex flex-col gap-4 pb-20 lg:pb-6">
       <div className="flex items-center justify-between gap-2">
         <Link
           href={`/${locale}`}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-2 text-xs font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-text"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{tToken('backToDiscover')}</span>
         </Link>
       </div>
+
       {activeToken.hidden ? (
         <div
           role="alert"
@@ -481,23 +503,21 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
         </div>
       ) : null}
 
-      {/* Compact uniform header Card */}
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
+      {/* Pro Trading Terminal Header Card */}
+      <Card className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 items-center gap-3.5">
           <TokenAvatar
             symbol={activeToken.symbol}
             name={activeToken.name}
             imageUrl={activeToken.imageUrl}
-            size={48}
+            size={56}
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-2">
-              <h1 className="truncate font-display text-2xl font-extrabold text-text md:text-3xl">
+              <h1 className="truncate font-display text-2xl font-extrabold tracking-tight text-text md:text-3xl">
                 {activeToken.name}
               </h1>
-              <span className="font-mono text-sm font-semibold text-muted">
-                ${activeToken.symbol}
-              </span>
+              <span className="font-mono text-sm font-bold text-muted">${activeToken.symbol}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <TrustBadge
@@ -515,50 +535,87 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(activeToken.address);
-              pushToast({ kind: 'success', message: tToken('addressCopied') });
-            }}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 font-mono text-xs font-medium text-text transition-colors hover:border-text/30"
-          >
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {activeToken.address.slice(0, 6)}…{activeToken.address.slice(-4)}
+        <div className="flex flex-col gap-3 md:items-end">
+          {/* Live Price + 24h Delta Banner */}
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <span className="font-mono text-xl font-extrabold tabular-nums text-text sm:text-2xl">
+              {formatTinyPriceEth(activeToken.lastPriceWei)} ETH
             </span>
-          </button>
-          <a
-            href={`${explorerUrl}/address/${activeToken.address}`}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border bg-surface px-3 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-2"
-          >
-            <span>{tToken('explorer')}</span>
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+            <span
+              className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                isUp ? 'bg-success/15 text-success-text' : 'bg-danger/15 text-danger-text'
+              }`}
+            >
+              {isUp ? (
+                <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {isUp ? '+' : ''}
+              {formatBpsPercent(activeToken.priceChange24hBps)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(activeToken.address);
+                pushToast({ kind: 'success', message: tToken('addressCopied') });
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 font-mono text-xs font-medium text-text transition-colors hover:border-text/30"
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{shortAddress(activeToken.address)}</span>
+            </button>
+            <a
+              href={`${explorerUrl}/address/${activeToken.address}`}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border bg-surface px-3 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-2"
+            >
+              <span>{tToken('explorer')}</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+            <a
+              href={`/api/og/${activeToken.address}`}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-surface-2"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{tToken('shareCard')}</span>
+            </a>
+          </div>
         </div>
       </Card>
 
-      {/* Main 2-column layout (md two cols, lg sticky trade box) */}
+      {/* Main 2-column Terminal Layout */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-8">
           <Card className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Stat
-                label={tToken('statPrice')}
-                value={`${formatTinyPriceEth(activeToken.lastPriceWei)} ETH`}
-              />
-              <Stat label={tToken('statFdv')} value={`${formatEth(activeToken.fdvWei)} ETH`} />
-              <Stat
-                label={tToken('statChange24h')}
-                value={`${activeToken.priceChange24hBps >= 0 ? '+' : ''}${formatBpsPercent(activeToken.priceChange24hBps)}`}
-              />
-              <Stat
-                label={tToken('statVolume24h')}
-                value={`${formatEth(activeToken.volume24h)} ETH`}
-              />
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-md bg-surface-2/80 p-2.5">
+                <Stat
+                  label={tToken('statPrice')}
+                  value={`${formatTinyPriceEth(activeToken.lastPriceWei)} ETH`}
+                />
+              </div>
+              <div className="rounded-md bg-surface-2/80 p-2.5">
+                <Stat label={tToken('statFdv')} value={`${formatEth(activeToken.fdvWei)} ETH`} />
+              </div>
+              <div className="rounded-md bg-surface-2/80 p-2.5">
+                <Stat
+                  label={tToken('statChange24h')}
+                  value={`${isUp ? '+' : ''}${formatBpsPercent(activeToken.priceChange24hBps)}`}
+                />
+              </div>
+              <div className="rounded-md bg-surface-2/80 p-2.5">
+                <Stat
+                  label={tToken('statVolume24h')}
+                  value={`${formatEth(activeToken.volume24h)} ETH`}
+                />
+              </div>
             </div>
 
             <LazyPriceChart candles={candles} interval={interval} onIntervalChange={setInterval} />
@@ -593,13 +650,31 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             ) : infoTab === 'holders' ? (
               <HoldersBar holders={holders} />
             ) : (
-              <div className="flex flex-col gap-3 text-sm text-muted">
-                <p className="text-text">{activeToken.description ?? tToken('noDescription')}</p>
-                <div className="grid grid-cols-1 gap-2 rounded-md border border-border bg-surface-2 p-3 font-mono text-xs sm:grid-cols-2">
-                  <div>Token: {activeToken.address}</div>
-                  <div>Curve: {activeToken.contracts.curve}</div>
-                  <div>Pool: {activeToken.contracts.pool}</div>
-                  <div>FloorVault: {activeToken.contracts.vault}</div>
+              <div className="flex flex-col gap-4 text-sm text-muted">
+                <p className="leading-relaxed text-text">
+                  {activeToken.description ?? tToken('noDescription')}
+                </p>
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted">
+                    {tToken('contractsHeading')}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {contractEntries.map((item) => (
+                      <a
+                        key={item.label}
+                        href={`${explorerUrl}/address/${item.addr}`}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="flex min-h-[44px] items-center justify-between gap-2 rounded-md border border-border bg-surface-2/80 px-3 py-2 font-mono text-xs text-text transition-colors hover:border-primary/60"
+                      >
+                        <span className="font-sans font-semibold text-muted">{item.label}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{shortAddress(item.addr)}</span>
+                          <ExternalLink className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                        </span>
+                      </a>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -608,120 +683,123 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
 
         {/* Sticky Trade Box on lg+ */}
         <aside className="hidden lg:col-span-4 lg:block">
-          <div className="sticky top-[72px]">
+          <div className="sticky top-[76px]">
             <TradeBox {...tradeBoxProps} />
           </div>
         </aside>
       </div>
 
       {/* Floor | Creator | Trust Breakdown Panels */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <FloorPanel
-          graduated={activeToken.phase === 'graduated'}
-          seedWei={activeToken.seedWei}
-          vaultEthWei={activeToken.floor.vaultEth}
-          floorPriceWei={activeToken.floor.floorPriceWei}
-          floorRatioBps={activeToken.floor.floorRatioBps}
-          dailyCapLeftWei={activeToken.floor.dailyCapLeftWei}
-          title={tFloor('title')}
-          explainer={tFloor('explainer')}
-          helpHref={`/${locale}/help`}
-          onRedeemClick={() => {
-            setSide('sell');
-            setSellVenue('floor');
-            setMobileSheetOpen(true);
-          }}
-        />
-
-        <CreatorPanel
-          creatorAddress={activeToken.creatorPanel.address}
-          displayName={activeToken.creatorPanel.displayName}
-          seedTier={activeToken.creatorPanel.seedTier}
-          vestingTotalWei={activeToken.vesting.totalWei}
-          vestingReleasedWei={activeToken.vesting.releasedWei}
-          holdingsWei={activeToken.creatorPanel.holdingsWei}
-          retentionBps={activeToken.creatorPanel.retentionBps}
-          creatorFeeShareBps={activeToken.creatorPanel.creatorFeeShareBps}
-        />
-
-        <Card className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-base font-extrabold text-text">{tTrust('title')}</h3>
-            <TrustBadge
-              grade={activeToken.trustGrade}
-              score={activeToken.trustScore}
-              breakdown={activeToken.trust}
-            />
-          </div>
-          <HealthMeter
-            state={activeToken.healthState}
-            daysToNext={activeToken.health.daysToNextState}
+      <section className="flex flex-col gap-3">
+        <h2 className="sr-only">{tToken('contractsHeading')}</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <FloorPanel
+            graduated={activeToken.phase === 'graduated'}
+            seedWei={activeToken.seedWei}
+            vaultEthWei={activeToken.floor.vaultEth}
+            floorPriceWei={activeToken.floor.floorPriceWei}
+            floorRatioBps={activeToken.floor.floorRatioBps}
+            dailyCapLeftWei={activeToken.floor.dailyCapLeftWei}
+            title={tFloor('title')}
+            explainer={tFloor('explainer')}
+            helpHref={`/${locale}/docs#floor-vault`}
+            onRedeemClick={() => {
+              setSide('sell');
+              setSellVenue('floor');
+              setMobileSheetOpen(true);
+            }}
           />
-          <div className="flex flex-col gap-2.5 text-xs">
-            {[
-              {
-                label: tToken('trustFloorRatio'),
-                val: activeToken.trust.components.floorRatio,
-                max: 25,
-                bar: 'bg-sun',
-              },
-              {
-                label: tToken('trustRetention'),
-                val: activeToken.trust.components.retention,
-                max: 20,
-                bar: 'bg-celadon',
-              },
-              {
-                label: tToken('trustSeedTier'),
-                val: activeToken.trust.components.seedTier,
-                max: 15,
-                bar: 'bg-sun',
-              },
-              {
-                label: tToken('trustCreatorConduct'),
-                val: activeToken.trust.components.creatorConduct,
-                max: 15,
-                bar: 'bg-celadon',
-              },
-              {
-                label: tToken('trustHolderDist'),
-                val: activeToken.trust.components.holderDistribution,
-                max: 15,
-                bar: 'bg-coral',
-              },
-              {
-                label: tToken('trustHealth'),
-                val: activeToken.trust.components.health,
-                max: 10,
-                bar: 'bg-celadon',
-              },
-            ].map((row) => (
-              <div key={row.label} className="flex flex-col gap-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">{row.label}</span>
-                  <span className="font-mono font-medium tabular-nums text-text">
-                    {row.val} / {row.max}
-                  </span>
+
+          <CreatorPanel
+            creatorAddress={activeToken.creatorPanel.address}
+            displayName={activeToken.creatorPanel.displayName}
+            seedTier={activeToken.creatorPanel.seedTier}
+            vestingTotalWei={activeToken.vesting.totalWei}
+            vestingReleasedWei={activeToken.vesting.releasedWei}
+            holdingsWei={activeToken.creatorPanel.holdingsWei}
+            retentionBps={activeToken.creatorPanel.retentionBps}
+            creatorFeeShareBps={activeToken.creatorPanel.creatorFeeShareBps}
+          />
+
+          <Card className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-base font-extrabold text-text">{tTrust('title')}</h3>
+              <TrustBadge
+                grade={activeToken.trustGrade}
+                score={activeToken.trustScore}
+                breakdown={activeToken.trust}
+              />
+            </div>
+            <HealthMeter
+              state={activeToken.healthState}
+              daysToNext={activeToken.health.daysToNextState}
+            />
+            <div className="flex flex-col gap-2.5 text-xs">
+              {[
+                {
+                  label: tToken('trustFloorRatio'),
+                  val: activeToken.trust.components.floorRatio,
+                  max: 25,
+                  bar: 'bg-sun',
+                },
+                {
+                  label: tToken('trustRetention'),
+                  val: activeToken.trust.components.retention,
+                  max: 20,
+                  bar: 'bg-celadon',
+                },
+                {
+                  label: tToken('trustSeedTier'),
+                  val: activeToken.trust.components.seedTier,
+                  max: 15,
+                  bar: 'bg-sun',
+                },
+                {
+                  label: tToken('trustCreatorConduct'),
+                  val: activeToken.trust.components.creatorConduct,
+                  max: 15,
+                  bar: 'bg-celadon',
+                },
+                {
+                  label: tToken('trustHolderDist'),
+                  val: activeToken.trust.components.holderDistribution,
+                  max: 15,
+                  bar: 'bg-coral',
+                },
+                {
+                  label: tToken('trustHealth'),
+                  val: activeToken.trust.components.health,
+                  max: 10,
+                  bar: 'bg-celadon',
+                },
+              ].map((row) => (
+                <div key={row.label} className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted">{row.label}</span>
+                    <span className="font-mono font-semibold tabular-nums text-text">
+                      {row.val} / {row.max}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-pill bg-surface-2">
+                    <div
+                      className={`h-full rounded-pill ${row.bar}`}
+                      style={{ width: `${Math.min(100, Math.round((row.val / row.max) * 100))}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-pill bg-surface-2">
-                  <div
-                    className={`h-full rounded-pill ${row.bar}`}
-                    style={{ width: `${Math.min(100, Math.round((row.val / row.max) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-muted">{tTrust('disclaimer')}</p>
-        </Card>
-      </div>
+              ))}
+            </div>
+            <p className="text-xs leading-relaxed text-muted">{tTrust('disclaimer')}</p>
+          </Card>
+        </div>
+      </section>
 
       {/* Mobile sticky Buy/Sell bar */}
-      <div className="fixed bottom-16 left-0 right-0 z-sticky flex gap-2 border-t border-border bg-surface p-3 lg:hidden">
+      <div className="fixed bottom-16 left-0 right-0 z-sticky flex gap-2 border-t border-border bg-surface/95 p-3 backdrop-blur-md lg:hidden">
         <Button
           variant="primary"
           size="md"
-          className="flex-1"
+          className="flex-1 font-bold"
           onClick={() => {
             setSide('buy');
             setMobileSheetOpen(true);
@@ -732,7 +810,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
         <Button
           variant="danger-trade"
           size="md"
-          className="flex-1"
+          className="flex-1 font-bold"
           onClick={() => {
             setSide('sell');
             setMobileSheetOpen(true);

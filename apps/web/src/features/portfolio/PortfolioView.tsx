@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell } from 'lucide-react';
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { Bell, Compass, Wallet } from 'lucide-react';
+import { useAccount, useConnect, usePublicClient, useWriteContract } from 'wagmi';
 import { PARAMS } from '@funongiwa/config';
 import { holderRewardsAbi } from '@funongiwa/sdk/abi';
 import { decodeContractError } from '@funongiwa/sdk/errors';
@@ -30,6 +30,7 @@ import { useToast } from '../../components/Providers.js';
 export function PortfolioView({ locale }: { locale: string }) {
   const t = useTranslations('portfolio');
   const { address } = useAccount();
+  const { connect, connectors } = useConnect();
   const publicClient = usePublicClient();
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
@@ -38,6 +39,7 @@ export function PortfolioView({ locale }: { locale: string }) {
   const [tab, setTab] = useState<'holdings' | 'rewards' | 'activity'>('holdings');
   const [claimingAll, setClaimingAll] = useState(false);
   const [alertModalOpen, setAlertModalOpen] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [channel, setChannel] = useState<'telegram' | 'email'>('telegram');
   const [target, setTarget] = useState('');
   const [savingAlert, setSavingAlert] = useState(false);
@@ -50,6 +52,14 @@ export function PortfolioView({ locale }: { locale: string }) {
     queryFn: () => getPortfolio(address!),
     enabled: Boolean(address),
   });
+
+  const openConnect = () => {
+    if (connectors.length > 1) {
+      setWalletModalOpen(true);
+    } else if (connectors[0]) {
+      connect({ connector: connectors[0] });
+    }
+  };
 
   const handleClaimAll = async () => {
     if (!address || !publicClient || !data) return;
@@ -101,105 +111,154 @@ export function PortfolioView({ locale }: { locale: string }) {
     }
   };
 
-  if (!address) {
-    return <EmptyState message={t('connectEmpty')} />;
-  }
-
   return (
-    <div className="flex flex-col gap-6">
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Stat label={t('totalValue')} value={`${formatEth(data?.totalValueWei ?? '0')} ETH`} />
-          <Stat
-            label={t('redeemableFloor')}
-            value={`${formatEth(data?.totalRedeemableWei ?? '0')} ETH`}
-          />
-          <Stat
-            label={t('claimableRewards')}
-            value={`${formatEth(data?.totalClaimableRewardsWei ?? '0')} ETH`}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="md" onClick={() => setAlertModalOpen(true)}>
-            <Bell className="h-4 w-4" aria-hidden="true" />
-            <span>{t('alertsBtn')}</span>
-          </Button>
-          <Button
-            variant="primary"
-            size="md"
-            loading={claimingAll}
-            disabled={BigInt(data?.totalClaimableRewardsWei ?? '0') === 0n}
-            onClick={() => void handleClaimAll()}
-          >
-            {t('claimAllBtn')}
-          </Button>
-        </div>
-      </Card>
-
-      <Tabs
-        ariaLabel={t('tabsAria')}
-        activeId={tab}
-        onChange={setTab}
-        items={[
-          { id: 'holdings', label: t('tabHoldings') },
-          { id: 'rewards', label: t('tabRewards') },
-          { id: 'activity', label: t('tabActivity') },
-        ]}
-      />
-
-      {tab === 'holdings' ? (
-        !data || data.holdings.length === 0 ? (
-          <EmptyState
-            message={t('noHoldings')}
-            action={
-              <Link href={`/${locale}`}>
-                <Button variant="primary">{t('browseLaunches')}</Button>
-              </Link>
-            }
-          />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.holdings.map((h) => (
-              <Card
-                key={h.token.address}
-                className="flex flex-wrap items-center justify-between gap-4"
-              >
-                <Link
-                  href={`/${locale}/token/${h.token.address}`}
-                  className="flex items-center gap-3"
-                >
-                  <TokenAvatar
-                    symbol={h.token.symbol}
-                    name={h.token.name}
-                    imageUrl={h.token.imageUrl}
-                    size={40}
-                  />
-                  <div>
-                    <p className="font-display text-sm font-extrabold text-text">{h.token.name}</p>
-                    <p className="font-mono text-xs text-muted">
-                      {formatTokenCompact(h.balance, locale === 'ko' ? 'ko' : 'en')} $
-                      {h.token.symbol}
-                    </p>
-                  </div>
-                </Link>
-                <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
-                  <span>{t('valueLabel', { eth: formatEth(h.valueWei) })}</span>
-                  <span>{t('floorLabel', { eth: formatEth(h.redeemableWei) })}</span>
-                  <span>{t('rewardsLabel', { eth: formatEth(h.claimableRewardsWei) })}</span>
-                  {h.alert ? <Badge tone="warning">{h.alert}</Badge> : null}
-                </div>
-              </Card>
-            ))}
+    <div className="flex flex-col gap-5">
+      <div className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-5 text-cloud md:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-extrabold text-cloud md:text-3xl">
+              {t('title')}
+            </h1>
+            <p className="mt-1 text-sm text-[#C4CEDD]">{t('subtitle')}</p>
           </div>
-        )
-      ) : tab === 'rewards' ? (
-        <EmptyState message={t('rewardsInfo', { pct: PARAMS.FEE_SPLIT_HOLDERS_BPS / 100 })} />
-      ) : (
-        <ActivityFeed
-          items={data?.recentActivity ?? []}
-          explorerBaseUrl={explorerUrl}
-          locale={locale === 'ko' ? 'ko' : 'en'}
+          {address ? (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="md" onClick={() => setAlertModalOpen(true)}>
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                <span>{t('alertsBtn')}</span>
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                loading={claimingAll}
+                disabled={BigInt(data?.totalClaimableRewardsWei ?? '0') === 0n}
+                onClick={() => void handleClaimAll()}
+              >
+                {t('claimAllBtn')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {!address ? (
+        <EmptyState
+          title={t('connectTitle')}
+          message={t('connectEmpty')}
+          action={
+            <>
+              <Button variant="primary" size="lg" onClick={openConnect}>
+                <Wallet className="h-4 w-4" aria-hidden="true" />
+                <span>{t('connectBtn')}</span>
+              </Button>
+              <Link href={`/${locale}`}>
+                <Button variant="secondary" size="lg">
+                  <Compass className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('browseLaunches')}</span>
+                </Button>
+              </Link>
+            </>
+          }
         />
+      ) : (
+        <>
+          <Card className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-md bg-surface-2/80 p-3.5">
+              <Stat
+                label={t('totalValue')}
+                value={`${formatEth(data?.totalValueWei ?? '0')} ETH`}
+              />
+            </div>
+            <div className="rounded-md border border-highlight/35 bg-highlight/15 p-3.5">
+              <Stat
+                label={t('redeemableFloor')}
+                value={`${formatEth(data?.totalRedeemableWei ?? '0')} ETH`}
+              />
+            </div>
+            <div className="rounded-md border border-primary/35 bg-primary/15 p-3.5">
+              <Stat
+                label={t('claimableRewards')}
+                value={`${formatEth(data?.totalClaimableRewardsWei ?? '0')} ETH`}
+              />
+            </div>
+          </Card>
+
+          <Card padded={false}>
+            <div className="px-3.5 pt-1">
+              <Tabs
+                ariaLabel={t('tabsAria')}
+                activeId={tab}
+                onChange={setTab}
+                className="border-b-0"
+                items={[
+                  { id: 'holdings', label: t('tabHoldings') },
+                  { id: 'rewards', label: t('tabRewards') },
+                  { id: 'activity', label: t('tabActivity') },
+                ]}
+              />
+            </div>
+          </Card>
+
+          {tab === 'holdings' ? (
+            !data || data.holdings.length === 0 ? (
+              <EmptyState
+                message={t('noHoldings')}
+                action={
+                  <Link href={`/${locale}`}>
+                    <Button variant="primary">{t('browseLaunches')}</Button>
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {data.holdings.map((h) => (
+                  <Card
+                    key={h.token.address}
+                    interactive
+                    className="flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <Link
+                      href={`/${locale}/token/${h.token.address}`}
+                      className="flex items-center gap-3"
+                    >
+                      <TokenAvatar
+                        symbol={h.token.symbol}
+                        name={h.token.name}
+                        imageUrl={h.token.imageUrl}
+                        size={42}
+                      />
+                      <div>
+                        <p className="font-display text-sm font-extrabold text-text">
+                          {h.token.name}
+                        </p>
+                        <p className="font-mono text-xs text-muted">
+                          {formatTokenCompact(h.balance, locale === 'ko' ? 'ko' : 'en')} $
+                          {h.token.symbol}
+                        </p>
+                      </div>
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
+                      <span>{t('valueLabel', { eth: formatEth(h.valueWei) })}</span>
+                      <span>{t('floorLabel', { eth: formatEth(h.redeemableWei) })}</span>
+                      <span>{t('rewardsLabel', { eth: formatEth(h.claimableRewardsWei) })}</span>
+                      {h.alert ? <Badge tone="warning">{h.alert}</Badge> : null}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )
+          ) : tab === 'rewards' ? (
+            <EmptyState message={t('rewardsInfo', { pct: PARAMS.FEE_SPLIT_HOLDERS_BPS / 100 })} />
+          ) : (
+            <Card>
+              <ActivityFeed
+                items={data?.recentActivity ?? []}
+                explorerBaseUrl={explorerUrl}
+                locale={locale === 'ko' ? 'ko' : 'en'}
+              />
+            </Card>
+          )}
+        </>
       )}
 
       <ModalSheet
@@ -234,7 +293,7 @@ export function PortfolioView({ locale }: { locale: string }) {
               value={target}
               onChange={(e) => setTarget(e.target.value)}
               placeholder={channel === 'telegram' ? '@username' : 'you@example.com'}
-              className="h-[44px] rounded-sm border border-border bg-surface px-3 text-sm text-text"
+              className="h-[44px] rounded-md border border-border bg-bg px-3 text-sm text-text"
             />
           </FormField>
           <Button
@@ -246,6 +305,28 @@ export function PortfolioView({ locale }: { locale: string }) {
           >
             {t('subscribeBtn')}
           </Button>
+        </div>
+      </ModalSheet>
+
+      <ModalSheet
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+        title={t('connectBtn')}
+      >
+        <div className="flex flex-col gap-2">
+          {connectors.map((c) => (
+            <Button
+              key={c.uid}
+              variant="secondary"
+              size="lg"
+              onClick={() => {
+                connect({ connector: c });
+                setWalletModalOpen(false);
+              }}
+            >
+              {c.name}
+            </Button>
+          ))}
         </div>
       </ModalSheet>
     </div>

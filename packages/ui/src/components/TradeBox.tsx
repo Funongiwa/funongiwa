@@ -1,7 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp, Settings2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  ChevronDown,
+  ChevronUp,
+  Settings2,
+  Vault,
+} from 'lucide-react';
 import type { HealthState, TokenPhase } from '@funongiwa/sdk/types';
 import { AmountInput } from './AmountInput.js';
 import { Badge } from './Badge.js';
@@ -86,7 +93,7 @@ export function TradeBox({
       : null;
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card className="flex flex-col gap-4 border-border/90">
       <div className="flex items-center justify-between gap-2">
         <div
           role="tablist"
@@ -98,8 +105,10 @@ export function TradeBox({
             role="tab"
             aria-selected={side === 'buy'}
             onClick={() => onSideChange('buy')}
-            className={`min-h-[44px] rounded-sm text-sm font-semibold transition-colors sm:min-h-[38px] ${
-              side === 'buy' ? 'bg-primary text-on-primary' : 'text-muted hover:text-text'
+            className={`min-h-[44px] rounded-sm text-sm font-bold transition-colors sm:min-h-[38px] ${
+              side === 'buy'
+                ? 'bg-primary text-on-primary'
+                : 'text-muted hover:bg-surface/60 hover:text-text'
             }`}
           >
             Buy
@@ -109,8 +118,10 @@ export function TradeBox({
             role="tab"
             aria-selected={side === 'sell'}
             onClick={() => onSideChange('sell')}
-            className={`min-h-[44px] rounded-sm text-sm font-semibold transition-colors sm:min-h-[38px] ${
-              side === 'sell' ? 'bg-accent text-on-accent' : 'text-muted hover:text-text'
+            className={`min-h-[44px] rounded-sm text-sm font-bold transition-colors sm:min-h-[38px] ${
+              side === 'sell'
+                ? 'bg-accent text-on-accent'
+                : 'text-muted hover:bg-surface/60 hover:text-text'
             }`}
           >
             Sell
@@ -120,9 +131,9 @@ export function TradeBox({
           type="button"
           onClick={() => setShowSlippage((v) => !v)}
           aria-label="Slippage settings"
-          className="inline-flex h-[44px] items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 font-mono text-xs font-medium text-text transition-colors hover:border-text/30"
+          className="inline-flex h-[44px] items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 font-mono text-xs font-semibold text-text transition-colors hover:border-primary/50"
         >
-          <Settings2 className="h-4 w-4" aria-hidden="true" />
+          <Settings2 className="h-4 w-4 text-muted" aria-hidden="true" />
           <span>{(slippageBps / 100).toFixed(1)}%</span>
         </button>
       </div>
@@ -136,10 +147,10 @@ export function TradeBox({
                 key={bps}
                 type="button"
                 onClick={() => onSlippageChange(bps)}
-                className={`rounded-sm px-2.5 py-1 font-mono text-xs font-medium ${
+                className={`min-h-[32px] rounded-sm px-2.5 font-mono text-xs font-semibold transition-colors ${
                   slippageBps === bps
                     ? 'bg-primary text-on-primary'
-                    : 'border border-border bg-surface text-text'
+                    : 'border border-border bg-surface text-text hover:border-primary/40'
                 }`}
               >
                 {(bps / 100).toFixed(0)}%
@@ -175,7 +186,6 @@ export function TradeBox({
         }
       />
 
-      {/* Post-bond Sell comparison cards: Market vs Floor (Section 12.9) */}
       {side === 'sell' && phase === 'graduated' ? (
         <div className="flex flex-col gap-2" role="radiogroup" aria-label="Sell route">
           <button
@@ -183,15 +193,18 @@ export function TradeBox({
             role="radio"
             aria-checked={sellVenue === 'market'}
             onClick={() => onSellVenueChange('market')}
-            className={`flex items-center justify-between rounded-md border p-3 text-left transition-colors ${
+            className={`flex items-center justify-between gap-2 rounded-md border p-3 text-left transition-colors ${
               sellVenue === 'market'
                 ? 'border-primary bg-primary/15'
-                : 'border-border bg-surface hover:border-text/30'
+                : 'border-border bg-surface-2/60 hover:border-text/30'
             }`}
           >
-            <div>
-              <p className="text-sm font-semibold text-text">Market (Official pool)</p>
-              <p className="text-xs text-muted">Instant swap</p>
+            <div className="flex items-center gap-2">
+              <ArrowRightLeft className="h-4 w-4 shrink-0 text-success-text" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold text-text">Market (Official pool)</p>
+                <p className="text-xs text-muted">Instant swap</p>
+              </div>
             </div>
             <span className="font-mono text-sm font-semibold tabular-nums text-text">
               {marketQuoteEth ?? '0'} ETH
@@ -203,18 +216,21 @@ export function TradeBox({
             role="radio"
             aria-checked={sellVenue === 'floor'}
             onClick={() => onSellVenueChange('floor')}
-            className={`flex items-center justify-between rounded-md border p-3 text-left transition-colors ${
+            className={`flex items-center justify-between gap-2 rounded-md border p-3 text-left transition-colors ${
               sellVenue === 'floor'
                 ? 'border-highlight bg-highlight/20'
-                : 'border-border bg-surface hover:border-text/30'
+                : 'border-border bg-surface-2/60 hover:border-text/30'
             }`}
           >
-            <div>
-              <p className="text-sm font-semibold text-text">Floor (Vault redeem)</p>
-              <p className="text-xs text-muted">
-                Capacity left: {floorCapLeftEth ?? '0'} ETH
-                {diffPct ? ` · ${floorNum >= marketNum ? '+' : '-'}${diffPct}% vs market` : ''}
-              </p>
+            <div className="flex items-center gap-2">
+              <Vault className="h-4 w-4 shrink-0 text-warning-text" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold text-text">Floor (Vault redeem)</p>
+                <p className="text-xs text-muted">
+                  Capacity left: {floorCapLeftEth ?? '0'} ETH
+                  {diffPct ? ` · ${floorNum >= marketNum ? '+' : '-'}${diffPct}% vs market` : ''}
+                </p>
+              </div>
             </div>
             <span className="font-mono text-sm font-semibold tabular-nums text-text">
               {floorQuoteEth ?? '0'} ETH
@@ -224,13 +240,13 @@ export function TradeBox({
       ) : null}
 
       <div className="rounded-md border border-border bg-surface-2 p-3 text-xs">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-muted">You get</span>
-          <span className="font-mono text-sm font-semibold tabular-nums text-text">
+          <span className="font-mono text-sm font-bold tabular-nums text-text">
             ~{expectedOutFormatted} {side === 'buy' ? `$${symbol}` : 'ETH'}
           </span>
         </div>
-        <div className="mt-2 flex items-center justify-between">
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
           <span className="text-muted">Price impact</span>
           <span
             className={`font-mono tabular-nums ${
@@ -252,17 +268,19 @@ export function TradeBox({
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           )}
         </button>
-        {showFees && feeDetails ? <p className="mt-1.5 text-muted">{feeDetails}</p> : null}
+        {showFees && feeDetails ? (
+          <p className="mt-1.5 leading-relaxed text-muted">{feeDetails}</p>
+        ) : null}
       </div>
 
       {highImpactWarning ? (
         <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/15 p-3 text-xs text-warning-text">
-          <div className="flex items-center gap-2 font-medium">
+          <div className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Price impact is above {requiresHighImpactConfirm ? '15%' : '5%'}.</span>
           </div>
           {requiresHighImpactConfirm ? (
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 checked={highImpactConfirmed}
@@ -277,6 +295,7 @@ export function TradeBox({
       <Button
         variant={side === 'buy' ? 'primary' : 'danger-trade'}
         size="lg"
+        className="w-full font-bold"
         loading={submitting}
         disabled={!canSubmit}
         onClick={onSubmit}

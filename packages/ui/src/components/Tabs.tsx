@@ -36,7 +36,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex items-center gap-2 overflow-x-auto border-b border-border ${className}`}
+      className={`flex items-center gap-1 overflow-x-auto border-b border-border ${className}`}
     >
       {items.map((item, idx) => {
         const selected = item.id === activeId;
@@ -50,10 +50,10 @@ export function Tabs<T extends string>({
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={[
-              'min-h-[44px] shrink-0 border-b-2 px-3 text-sm font-medium whitespace-nowrap',
+              'relative min-h-[44px] shrink-0 whitespace-nowrap border-b-2 px-3.5 text-sm font-medium',
               'transition-colors duration-[var(--motion-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
               selected
-                ? 'border-accent font-semibold text-text'
+                ? 'border-primary font-semibold text-text'
                 : 'border-transparent text-muted hover:text-text',
             ].join(' ')}
           >

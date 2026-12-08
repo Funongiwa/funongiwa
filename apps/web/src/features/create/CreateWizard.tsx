@@ -6,13 +6,17 @@ import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, CheckCircle2, Upload } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Rocket, ShieldCheck, Upload } from 'lucide-react';
 import { parseEther } from 'viem';
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { PARAMS } from '@funongiwa/config';
 import { launchFactoryAbi } from '@funongiwa/sdk/abi';
 import { decodeContractError } from '@funongiwa/sdk/errors';
-import { estimatedGraduationFloorRatioBps, getSeedTier } from '@funongiwa/sdk/math';
+import {
+  curveSpotPriceWei,
+  estimatedGraduationFloorRatioBps,
+  getSeedTier,
+} from '@funongiwa/sdk/math';
 import {
   Badge,
   Button,
@@ -20,6 +24,7 @@ import {
   FormField,
   formatBpsPercent,
   formatEth,
+  formatTinyPriceEth,
   formatTokenCompact,
   SeedBadge,
   TokenAvatar,
@@ -61,6 +66,7 @@ export function CreateWizard({ locale }: { locale: string }) {
   const steps = [t('steps.details'), t('steps.rules'), t('steps.seed'), t('steps.review')] as const;
   const gradEth = formatEth(PARAMS.GRAD_RAISE);
   const minSeedStr = formatEth(PARAMS.MIN_SEED);
+  const startSpotEth = formatTinyPriceEth(curveSpotPriceWei(0n, 0n));
   const curvePct = Number((PARAMS.CURVE_TOKENS * 100n) / PARAMS.REF_SUPPLY);
   const poolPct = Number((PARAMS.POOL_TOKENS * 100n) / PARAMS.REF_SUPPLY);
 
@@ -175,12 +181,14 @@ export function CreateWizard({ locale }: { locale: string }) {
   if (launchedAddr) {
     return (
       <Card className="mx-auto flex max-w-xl flex-col items-center gap-5 p-8 text-center">
-        <CheckCircle2 className="h-12 w-12 text-success-text" aria-hidden="true" />
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success/15">
+          <CheckCircle2 className="h-9 w-9 text-success-text" aria-hidden="true" />
+        </div>
         <h1 className="font-display text-2xl font-extrabold text-text">
           {t('liveHeading', { symbol: cleanSymbol })}
         </h1>
-        <p className="text-sm text-muted">{t('liveSubtitle')}</p>
-        <div className="flex flex-wrap gap-3">
+        <p className="text-sm leading-relaxed text-muted">{t('liveSubtitle')}</p>
+        <div className="flex flex-wrap justify-center gap-3">
           <Link href={`/${locale}/token/${launchedAddr}`}>
             <Button variant="primary" size="lg">
               {t('openTokenPage')}
@@ -197,28 +205,33 @@ export function CreateWizard({ locale }: { locale: string }) {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <div className="tile-hero-pattern-ink rounded-md border border-border bg-ink px-5 py-4 text-cloud">
-        <h1 className="font-display text-2xl font-extrabold text-cloud md:text-3xl">
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <div className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-5 text-cloud md:px-6">
+        <div className="flex items-center gap-2 text-xs font-semibold text-celadon">
+          <Rocket className="h-4 w-4" aria-hidden="true" />
+          <span>FunOnGiwa Launchpad</span>
+        </div>
+        <h1 className="mt-1.5 font-display text-2xl font-extrabold text-cloud md:text-3xl">
           {t('title')}
         </h1>
-        <p className="mt-1 text-sm text-[#B9C2CF]">{t('subtitle', { gradEth })}</p>
+        <p className="mt-1 text-sm text-[#C4CEDD]">{t('subtitle', { gradEth })}</p>
       </div>
 
-      {/* Progress bar — responsive 2x2 on narrow mobile, 4-col on sm+ */}
+      {/* Stepper — responsive 2x2 on narrow mobile, 4-col on sm+ */}
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t('stepsAria')}>
         {steps.map((label, idx) => (
           <li
             key={label}
-            className={`flex min-h-[40px] items-center justify-center rounded-md border px-3 py-2 text-center text-xs font-medium ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-center text-xs font-semibold transition-colors ${
               idx === step
-                ? 'border-primary bg-primary font-semibold text-on-primary'
+                ? 'border-primary bg-primary text-on-primary shadow-sm'
                 : idx < step
-                  ? 'border-highlight/50 bg-highlight/20 font-semibold text-text'
+                  ? 'border-highlight/50 bg-highlight/20 text-text'
                   : 'border-border bg-surface text-muted'
             }`}
           >
-            {label}
+            {idx < step ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
+            <span>{label}</span>
           </li>
         ))}
       </ol>
@@ -227,9 +240,9 @@ export function CreateWizard({ locale }: { locale: string }) {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           <Card className="flex flex-col gap-4 md:col-span-7">
             <FormField id="create-image" label={t('imageLabel')}>
-              <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-border bg-surface-2 p-4 text-sm text-muted hover:text-text">
-                <Upload className="h-5 w-5" aria-hidden="true" />
-                <span>{imageFile ? imageFile.name : t('chooseImage')}</span>
+              <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-border bg-surface-2/80 p-4 text-sm text-muted transition-colors hover:border-primary/60 hover:text-text">
+                <Upload className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{imageFile ? imageFile.name : t('chooseImage')}</span>
                 <input
                   id="create-image"
                   type="file"
@@ -253,7 +266,7 @@ export function CreateWizard({ locale }: { locale: string }) {
                 id="create-name"
                 {...form.register('name')}
                 maxLength={PARAMS.NAME_MAX_BYTES}
-                className="h-[44px] rounded-sm border border-border bg-surface px-3 text-sm text-text"
+                className="h-[44px] rounded-md border border-border bg-bg px-3 text-sm text-text"
               />
             </FormField>
 
@@ -273,7 +286,7 @@ export function CreateWizard({ locale }: { locale: string }) {
                   },
                 })}
                 maxLength={PARAMS.SYMBOL_MAX_CHARS}
-                className="h-[44px] rounded-sm border border-border bg-surface px-3 font-mono text-sm text-text"
+                className="h-[44px] rounded-md border border-border bg-bg px-3 font-mono text-sm text-text"
               />
             </FormField>
 
@@ -282,7 +295,7 @@ export function CreateWizard({ locale }: { locale: string }) {
                 id="create-desc"
                 rows={3}
                 {...form.register('description')}
-                className="rounded-sm border border-border bg-surface p-3 text-sm text-text"
+                className="rounded-md border border-border bg-bg p-3 text-sm text-text"
               />
             </FormField>
 
@@ -292,7 +305,7 @@ export function CreateWizard({ locale }: { locale: string }) {
                   id="create-x"
                   {...form.register('x')}
                   placeholder="https://x.com/..."
-                  className="h-[44px] rounded-sm border border-border bg-surface px-3 text-xs text-text"
+                  className="h-[44px] rounded-md border border-border bg-bg px-3 text-xs text-text"
                 />
               </FormField>
               <FormField id="create-tg" label={t('telegramLabel')}>
@@ -300,7 +313,7 @@ export function CreateWizard({ locale }: { locale: string }) {
                   id="create-tg"
                   {...form.register('telegram')}
                   placeholder="https://t.me/..."
-                  className="h-[44px] rounded-sm border border-border bg-surface px-3 text-xs text-text"
+                  className="h-[44px] rounded-md border border-border bg-bg px-3 text-xs text-text"
                 />
               </FormField>
               <FormField id="create-web" label={t('websiteLabel')}>
@@ -308,17 +321,17 @@ export function CreateWizard({ locale }: { locale: string }) {
                   id="create-web"
                   {...form.register('website')}
                   placeholder="https://..."
-                  className="h-[44px] rounded-sm border border-border bg-surface px-3 text-xs text-text"
+                  className="h-[44px] rounded-md border border-border bg-bg px-3 text-xs text-text"
                 />
               </FormField>
             </div>
           </Card>
 
-          <Card className="flex flex-col gap-3 md:col-span-5">
-            <h2 className="font-display text-sm font-extrabold text-muted">
+          <Card className="flex flex-col gap-3.5 md:col-span-5">
+            <h2 className="font-display text-xs font-extrabold uppercase tracking-wider text-muted">
               {t('previewHeading')}
             </h2>
-            <div className="rounded-lg border border-border bg-bg p-4">
+            <div className="flex flex-col gap-3.5 rounded-lg border border-border bg-bg p-4">
               <div className="flex items-center gap-3">
                 <TokenAvatar
                   symbol={cleanSymbol || 'TKN'}
@@ -326,19 +339,52 @@ export function CreateWizard({ locale }: { locale: string }) {
                   imageUrl={imagePreview}
                   size={48}
                 />
-                <div>
-                  <p className="font-display text-base font-extrabold text-text">
+                <div className="min-w-0">
+                  <p className="truncate font-display text-base font-extrabold text-text">
                     {values.name || t('previewDefaultName')}
                   </p>
                   <p className="font-mono text-xs text-muted">${cleanSymbol || 'TICKER'}</p>
                 </div>
               </div>
-              <p className="mt-3 text-xs text-muted">
+
+              <p className="line-clamp-3 text-xs leading-relaxed text-muted">
                 {values.description || t('previewDefaultDesc')}
               </p>
-              <div className="mt-3 flex items-center gap-2">
+
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone="neutral">{t('preBondBadge')}</Badge>
                 <SeedBadge tier={getSeedTier(seedWei)} />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 rounded-md border border-border/80 bg-surface p-2.5 text-[11px]">
+                <div>
+                  <span className="block text-muted">{t('previewPriceLabel')}</span>
+                  <span className="mt-0.5 block font-mono font-semibold text-text">
+                    {startSpotEth}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-muted">{t('previewGradLabel')}</span>
+                  <span className="mt-0.5 block font-mono font-semibold text-text">
+                    {gradEth} ETH
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-muted">{t('previewSeedLabel')}</span>
+                  <span className="mt-0.5 block font-mono font-semibold text-text">
+                    {formatEth(seedWei)} ETH
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between font-mono text-[11px] text-muted">
+                  <span>0%</span>
+                  <span>{gradEth} ETH</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-pill bg-surface-2">
+                  <div className="h-full w-2 rounded-pill bg-celadon" />
+                </div>
               </div>
             </div>
           </Card>
@@ -349,21 +395,21 @@ export function CreateWizard({ locale }: { locale: string }) {
         <Card className="flex flex-col gap-5">
           <h2 className="font-display text-lg font-extrabold text-text">{t('rulesHeading')}</h2>
           <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-            <div className="rounded-md border border-border bg-surface-2 p-3">
+            <div className="rounded-md border border-border bg-surface-2/80 p-3.5">
               <p className="text-muted">{t('curveSupplyLabel')}</p>
-              <p className="mt-1 font-mono text-base font-semibold text-text">
+              <p className="mt-1 font-mono text-base font-bold text-text">
                 {formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale)} ({curvePct}%)
               </p>
             </div>
-            <div className="rounded-md border border-border bg-surface-2 p-3">
+            <div className="rounded-md border border-border bg-surface-2/80 p-3.5">
               <p className="text-muted">{t('poolSupplyLabel')}</p>
-              <p className="mt-1 font-mono text-base font-semibold text-text">
+              <p className="mt-1 font-mono text-base font-bold text-text">
                 {formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale)} ({poolPct}%)
               </p>
             </div>
-            <div className="rounded-md border border-border bg-surface-2 p-3">
+            <div className="rounded-md border border-border bg-surface-2/80 p-3.5">
               <p className="text-muted">{t('gradRaiseLabel')}</p>
-              <p className="mt-1 font-mono text-base font-semibold text-text">{gradEth} ETH</p>
+              <p className="mt-1 font-mono text-base font-bold text-text">{gradEth} ETH</p>
             </div>
           </div>
 
@@ -383,11 +429,11 @@ export function CreateWizard({ locale }: { locale: string }) {
               step={50}
               value={values.creatorAllocBps}
               onChange={(e) => form.setValue('creatorAllocBps', Number(e.target.value))}
-              className="w-full accent-text"
+              className="w-full accent-primary"
             />
           </FormField>
 
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface-2 p-3 text-xs font-medium text-text">
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface-2/80 p-3.5 text-xs font-medium text-text">
             <span>{t('flowStep1')}</span>
             <ArrowRight className="h-4 w-4 text-muted" aria-hidden="true" />
             <span>{t('flowStep2')}</span>
@@ -408,37 +454,50 @@ export function CreateWizard({ locale }: { locale: string }) {
                 label: t('tierStarter'),
                 eth: formatEth(PARAMS.MIN_SEED),
                 tier: 'starter' as const,
+                trustNote: t('trustBoostStarter'),
               },
               {
                 label: t('tierStandard'),
                 eth: formatEth(PARAMS.SEED_TIER_STANDARD),
                 tier: 'standard' as const,
+                trustNote: t('trustBoostStandard'),
               },
               {
                 label: t('tierDeep'),
                 eth: formatEth(PARAMS.SEED_TIER_DEEP),
                 tier: 'deep' as const,
+                trustNote: t('trustBoostDeep'),
               },
-            ].map((opt) => (
-              <button
-                key={opt.tier}
-                type="button"
-                onClick={() => form.setValue('seedEth', opt.eth)}
-                className={`flex flex-col items-start gap-2 rounded-lg border p-4 text-left ${
-                  values.seedEth === opt.eth
-                    ? 'border-text bg-surface-2'
-                    : 'border-border bg-surface'
-                }`}
-              >
-                <SeedBadge tier={opt.tier} />
-                <span className="font-mono text-xl font-semibold text-text">{opt.eth} ETH</span>
-                <span className="text-xs text-muted">
-                  {t('estFloorAtGrad', {
-                    ratio: formatBpsPercent(estimatedGraduationFloorRatioBps(parseEther(opt.eth))),
-                  })}
-                </span>
-              </button>
-            ))}
+            ].map((opt) => {
+              const selected = values.seedEth === opt.eth;
+              return (
+                <button
+                  key={opt.tier}
+                  type="button"
+                  onClick={() => form.setValue('seedEth', opt.eth)}
+                  className={`flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-all ${
+                    selected
+                      ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                      : 'border-border bg-surface hover:border-text/30'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <SeedBadge tier={opt.tier} />
+                    <span className="font-mono text-[11px] text-muted">{opt.trustNote}</span>
+                  </div>
+                  <span className="font-mono text-2xl font-extrabold tabular-nums text-text">
+                    {opt.eth} ETH
+                  </span>
+                  <span className="text-xs text-muted">
+                    {t('estFloorAtGrad', {
+                      ratio: formatBpsPercent(
+                        estimatedGraduationFloorRatioBps(parseEther(opt.eth)),
+                      ),
+                    })}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <FormField
@@ -451,22 +510,22 @@ export function CreateWizard({ locale }: { locale: string }) {
               type="text"
               inputMode="decimal"
               {...form.register('seedEth')}
-              className="h-[44px] max-w-xs rounded-sm border border-border bg-surface px-3 font-mono text-base text-text"
+              className="h-[44px] max-w-xs rounded-md border border-border bg-bg px-3 font-mono text-base text-text"
             />
           </FormField>
 
-          <div className="rounded-md border border-border bg-surface-2 p-4 text-sm">
+          <div className="rounded-md border border-border bg-surface-2/80 p-4 text-sm">
             <div className="flex justify-between">
               <span className="text-muted">{t('estFloorRow')}</span>
-              <span className="font-mono font-semibold text-text">
+              <span className="font-mono font-bold tabular-nums text-text">
                 {formatBpsPercent(floorRatioBps)}
               </span>
             </div>
-            <div className="mt-2 flex justify-between">
+            <div className="mt-2 flex justify-between border-t border-border/70 pt-2">
               <span className="text-muted">
                 {t('totalUpfrontRow', { feeEth: formatEth(PARAMS.CREATION_FEE) })}
               </span>
-              <span className="font-mono font-semibold text-text">
+              <span className="font-mono font-extrabold tabular-nums text-text">
                 {t('totalUpfrontVal', { totalEth: formatEth(totalCostWei) })}
               </span>
             </div>
@@ -476,10 +535,14 @@ export function CreateWizard({ locale }: { locale: string }) {
 
       {step === 3 ? (
         <Card className="flex flex-col gap-5">
-          <h2 className="font-display text-lg font-extrabold text-text">{t('reviewHeading')}</h2>
-          <dl className="grid grid-cols-2 gap-y-2 text-sm">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-success-text" aria-hidden="true" />
+            <h2 className="font-display text-lg font-extrabold text-text">{t('reviewHeading')}</h2>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-y-2.5 rounded-md border border-border bg-surface-2/80 p-4 text-sm">
             <dt className="text-muted">{t('reviewToken')}</dt>
-            <dd className="text-right font-medium text-text">
+            <dd className="text-right font-semibold text-text">
               {values.name} (${cleanSymbol})
             </dd>
             <dt className="text-muted">{t('reviewAlloc')}</dt>
@@ -493,18 +556,20 @@ export function CreateWizard({ locale }: { locale: string }) {
             <dd className="text-right font-mono text-text">{formatEth(seedWei)} ETH</dd>
             <dt className="text-muted">{t('reviewFee')}</dt>
             <dd className="text-right font-mono text-text">{formatEth(PARAMS.CREATION_FEE)} ETH</dd>
-            <dt className="text-muted">{t('reviewTotal')}</dt>
-            <dd className="text-right font-mono font-semibold text-text">
+            <dt className="border-t border-border/70 pt-2 font-semibold text-text">
+              {t('reviewTotal')}
+            </dt>
+            <dd className="border-t border-border/70 pt-2 text-right font-mono font-extrabold text-text">
               {formatEth(totalCostWei)} ETH
             </dd>
           </dl>
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border bg-surface-2 p-3 text-xs text-text">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border bg-surface-2/80 p-3.5 text-xs leading-relaxed text-text">
             <input
               type="checkbox"
               checked={values.disclosed}
               onChange={(e) => form.setValue('disclosed', e.target.checked)}
-              className="mt-0.5"
+              className="mt-0.5 h-4 w-4"
             />
             <span>{t('disclosureAck')}</span>
           </label>
@@ -532,7 +597,8 @@ export function CreateWizard({ locale }: { locale: string }) {
           </Button>
         ) : (
           <Button variant="primary" size="lg" loading={submitting} onClick={onLaunch}>
-            {t('launchBtn', { symbol: cleanSymbol || 'TOKEN' })}
+            <Rocket className="h-4 w-4" aria-hidden="true" />
+            <span>{t('launchBtn', { symbol: cleanSymbol || 'TOKEN' })}</span>
           </Button>
         )}
       </div>
