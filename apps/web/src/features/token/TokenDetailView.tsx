@@ -743,6 +743,44 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
                 <p className="leading-relaxed text-text">
                   {activeToken.description ?? tToken('noDescription')}
                 </p>
+                {activeToken.links &&
+                (activeToken.links.x || activeToken.links.telegram || activeToken.links.website) ? (
+                  <div className="flex flex-wrap gap-2">
+                    {activeToken.links.website ? (
+                      <a
+                        href={activeToken.links.website}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-text hover:border-primary/60"
+                      >
+                        <span>Website</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                    {activeToken.links.x ? (
+                      <a
+                        href={activeToken.links.x}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-text hover:border-primary/60"
+                      >
+                        <span>X</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                    {activeToken.links.telegram ? (
+                      <a
+                        href={activeToken.links.telegram}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-text hover:border-primary/60"
+                      >
+                        <span>Telegram</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="flex flex-col gap-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-muted">
                     {tToken('contractsHeading')}

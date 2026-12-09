@@ -1,4 +1,5 @@
 import { HEALTH_STATE_BY_ENUM } from '@funongiwa/sdk/types';
+import { computeFloorMetrics } from '../lib/derived.js';
 import {
   buybacks,
   creatorClaims,
@@ -40,8 +41,13 @@ export async function handleVaultDeposit(
   const tok = await context.db.find(tokens, { address: args.token });
   if (tok && args.kind !== 0) {
     // kind 0 seed is already recorded on Launched
+    const nextVaultEth = (tok['vaultEth'] as bigint) + args.amount;
+    const circulating = (tok['tokensSold'] as bigint) ?? 0n;
+    const lastPrice = (tok['lastPriceWei'] as bigint) ?? 0n;
+    const { floorPriceWei } = computeFloorMetrics(nextVaultEth, circulating, lastPrice);
     await context.db.update(tokens, { address: args.token }).set({
-      vaultEth: (tok['vaultEth'] as bigint) + args.amount,
+      vaultEth: nextVaultEth,
+      floorPriceWei,
     });
   }
 }

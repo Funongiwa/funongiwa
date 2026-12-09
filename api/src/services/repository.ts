@@ -67,6 +67,14 @@ export interface NotificationSubInput {
   categories: string[];
 }
 
+export interface TokenMetadataCacheInput {
+  metadataUri: string;
+  metadataHash: string;
+  imageUrl: string | null;
+  description: string | null;
+  links: TokenLinks;
+}
+
 export interface ApiRepository {
   listTokens(params: {
     sort: TokenSort;
@@ -97,6 +105,8 @@ export interface ApiRepository {
     reason: string | null,
     updatedBy: string,
   ): Promise<ModerationItem>;
+  saveTokenMetadataCache(entry: TokenMetadataCacheInput): Promise<void>;
+  getTokenMetadataImage(metadataUri: string): Promise<string | null>;
 }
 
 /**
@@ -109,6 +119,7 @@ export class MemoryApiRepository implements ApiRepository {
   private holdersMap = new Map<string, Holder[]>();
   private activityMap = new Map<string, ActivityItem[]>();
   private moderationMap = new Map<string, ModerationItem>();
+  private metadataCacheMap = new Map<string, TokenMetadataCacheInput>();
   private subscriptions: NotificationSubInput[] = [];
 
   seedToken(
@@ -376,6 +387,14 @@ export class MemoryApiRepository implements ApiRepository {
     };
     this.moderationMap.set(token.toLowerCase(), item);
     return item;
+  }
+
+  async saveTokenMetadataCache(entry: TokenMetadataCacheInput): Promise<void> {
+    this.metadataCacheMap.set(entry.metadataUri, entry);
+  }
+
+  async getTokenMetadataImage(metadataUri: string): Promise<string | null> {
+    return this.metadataCacheMap.get(metadataUri)?.imageUrl ?? null;
   }
 }
 
@@ -1061,6 +1080,37 @@ export class PostgresApiRepository implements ApiRepository {
     return { token: token.toLowerCase(), status, reason, updatedBy, updatedAt: now };
   }
 
+  async saveTokenMetadataCache(entry: TokenMetadataCacheInput): Promise<void> {
+    const now = Math.floor(Date.now() / 1000);
+    await this.pool.query(
+      `INSERT INTO app.token_metadata_cache (metadata_uri, metadata_hash, image_url, description, links, created_at)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+       ON CONFLICT (metadata_uri)
+       DO UPDATE SET
+         metadata_hash = EXCLUDED.metadata_hash,
+         image_url = COALESCE(EXCLUDED.image_url, app.token_metadata_cache.image_url),
+         description = COALESCE(EXCLUDED.description, app.token_metadata_cache.description),
+         links = COALESCE(EXCLUDED.links, app.token_metadata_cache.links)`,
+      [
+        entry.metadataUri,
+        entry.metadataHash,
+        entry.imageUrl,
+        entry.description,
+        JSON.stringify(entry.links ?? {}),
+        now,
+      ],
+    );
+  }
+
+  async getTokenMetadataImage(metadataUri: string): Promise<string | null> {
+    const res = await this.pool.query(
+      `SELECT image_url FROM app.token_metadata_cache WHERE metadata_uri = $1 LIMIT 1`,
+      [metadataUri],
+    );
+    const val = res.rows[0]?.['image_url'];
+    return val ? String(val) : null;
+  }
+
   private async sumExcludedBalances(row: Record<string, unknown>): Promise<bigint> {
     const excluded = [
       String(row['curve'] ?? '').toLowerCase(),
@@ -1173,8 +1223,14 @@ function mapTokenSummaryRow(r: Record<string, unknown>): TokenSummary {
   const lastPrice = BigInt(String(r['last_price_wei'] ?? '0'));
   const floorPrice = BigInt(String(r['floor_price_wei'] ?? '0'));
   const totalSupply = BigInt(String(r['total_supply'] ?? PARAMS.REF_SUPPLY));
+  const phase = String(r['phase'] ?? 'active') as TokenPhase;
   const fdv = (lastPrice * totalSupply) / PARAMS.WAD;
-  const floorRatioBps = lastPrice > 0n ? Number((floorPrice * 10000n) / lastPrice) : 0;
+  const floorRatioBps =
+    phase === 'active' && tokensSold === 0n
+      ? 0
+      : lastPrice > 0n
+        ? Math.min(10000, Number((floorPrice * 10000n) / lastPrice))
+        : 0;
   const bondingProgressBps = Number((tokensSold * 10000n) / PARAMS.CURVE_TOKENS);
 
   return {

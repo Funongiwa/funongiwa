@@ -211,6 +211,31 @@ describe('@funongiwa/api Trust Score & REST endpoints', () => {
     const fakePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
     expect(validateImageBuffer(fakePng)).toEqual({ ok: true, mime: 'image/png' });
 
+    // POST /v1/metadata persists image & serves it via GET /v1/media/:cid
+    const uploadForm = new FormData();
+    uploadForm.append('name', 'Roof Tile');
+    uploadForm.append('symbol', 'TILE');
+    uploadForm.append('description', 'Cached metadata test');
+    uploadForm.append('website', 'https://funongiwa.fun');
+    uploadForm.append('image', new File([fakePng], 'tile.png', { type: 'image/png' }));
+    const uploadRes = await app.request('/v1/metadata', { method: 'POST', body: uploadForm });
+    expect(uploadRes.status).toBe(201);
+    const uploaded = (await uploadRes.json()) as { metadataURI: string; metadataHash: string };
+    expect(uploaded.metadataURI.startsWith('ipfs://')).toBe(true);
+    const uploadedCid = uploaded.metadataURI.slice('ipfs://'.length);
+    const mediaRes = await app.request(`/v1/media/${uploadedCid}`);
+    expect(mediaRes.status).toBe(200);
+    expect(mediaRes.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await mediaRes.arrayBuffer())).toEqual(fakePng);
+
+    // POST /v1/metadata also allows metadata-only uploads without an image
+    const metaOnlyForm = new FormData();
+    metaOnlyForm.append('name', 'Text Only');
+    metaOnlyForm.append('symbol', 'TXT');
+    metaOnlyForm.append('description', 'Description without logo');
+    const metaOnlyRes = await app.request('/v1/metadata', { method: 'POST', body: metaOnlyForm });
+    expect(metaOnlyRes.status).toBe(201);
+
     // Redis -> WebSocket bridge validates and ingests realtime payloads
     const hub = new RealtimeHub();
     expect(

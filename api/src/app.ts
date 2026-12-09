@@ -1,5 +1,7 @@
-import { Hono } from 'hono';
+import { createHash } from 'node:crypto';
+import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
+import { keccak256, toHex } from 'viem';
 import { z } from 'zod';
 import { getDeployment, PARAMS } from '@funongiwa/config';
 import {
@@ -64,6 +66,26 @@ function apiError(code: string, message: string) {
   return { error: { code, message } };
 }
 
+function getPublicOrigin(c: Context): string {
+  const url = new URL(c.req.url);
+  const proto = c.req.header('x-forwarded-proto') ?? url.protocol.replace(/:$/, '');
+  const host = c.req.header('x-forwarded-host') ?? c.req.header('host') ?? url.host;
+  return `${proto}://${host}`;
+}
+
+function normalizeCachedImageUrl(
+  metadataUri: string | undefined,
+  imageUrl: string | null,
+  origin: string,
+): string | null {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('data:') && metadataUri?.startsWith('ipfs://')) {
+    const cid = metadataUri.slice('ipfs://'.length);
+    if (cid) return `${origin}/v1/media/${encodeURIComponent(cid)}`;
+  }
+  return imageUrl;
+}
+
 export function createApiApp(deps: AppDependencies): Hono {
   const app = new Hono();
 
@@ -103,28 +125,40 @@ export function createApiApp(deps: AppDependencies): Hono {
         400,
       );
     }
+    const origin = getPublicOrigin(c);
     const cacheKey = `tokens:${JSON.stringify(parsed.data)}`;
     const cached = await deps.cache.get(cacheKey);
-    if (cached) {
-      return c.json(JSON.parse(cached));
+    const rawData = cached ? JSON.parse(cached) : await deps.repo.listTokens(parsed.data);
+    if (!cached) {
+      await deps.cache.set(cacheKey, JSON.stringify(rawData), 5);
     }
-    const data = await deps.repo.listTokens(parsed.data);
-    await deps.cache.set(cacheKey, JSON.stringify(data), 5);
-    return c.json(data);
+    return c.json({
+      ...rawData,
+      items: (rawData.items as Array<{ metadataUri?: string; imageUrl: string | null }>).map(
+        (item) => ({
+          ...item,
+          imageUrl: normalizeCachedImageUrl(item.metadataUri, item.imageUrl, origin),
+        }),
+      ),
+    });
   });
 
   v1.get('/tokens/:address', async (c) => {
     const addr = HexAddressSchema.safeParse(c.req.param('address'));
     if (!addr.success) return c.json(apiError('INVALID_ADDRESS', 'Invalid token address'), 400);
 
+    const origin = getPublicOrigin(c);
     const cacheKey = `token:${addr.data.toLowerCase()}`;
     const cached = await deps.cache.get(cacheKey);
-    if (cached) return c.json(JSON.parse(cached));
-
-    const detail = await deps.repo.getTokenDetail(addr.data);
+    const detail = cached ? JSON.parse(cached) : await deps.repo.getTokenDetail(addr.data);
     if (!detail) return c.json(apiError('NOT_FOUND', 'Token not found'), 404);
-    await deps.cache.set(cacheKey, JSON.stringify(detail), 2);
-    return c.json(detail);
+    if (!cached) {
+      await deps.cache.set(cacheKey, JSON.stringify(detail), 2);
+    }
+    return c.json({
+      ...detail,
+      imageUrl: normalizeCachedImageUrl(detail.metadataUri, detail.imageUrl, origin),
+    });
   });
 
   v1.get('/tokens/:address/trades', async (c) => {
@@ -188,15 +222,35 @@ export function createApiApp(deps: AppDependencies): Hono {
   v1.get('/accounts/:address/portfolio', async (c) => {
     const addr = HexAddressSchema.safeParse(c.req.param('address'));
     if (!addr.success) return c.json(apiError('INVALID_ADDRESS', 'Invalid account address'), 400);
+    const origin = getPublicOrigin(c);
     const portfolio = await deps.repo.getPortfolio(addr.data);
-    return c.json(portfolio);
+    return c.json({
+      ...portfolio,
+      holdings: portfolio.holdings.map((h) => ({
+        ...h,
+        token: {
+          ...h.token,
+          imageUrl: normalizeCachedImageUrl(h.token.metadataUri, h.token.imageUrl, origin),
+        },
+      })),
+    });
   });
 
   v1.get('/creators/:address/dashboard', async (c) => {
     const addr = HexAddressSchema.safeParse(c.req.param('address'));
     if (!addr.success) return c.json(apiError('INVALID_ADDRESS', 'Invalid creator address'), 400);
+    const origin = getPublicOrigin(c);
     const dash = await deps.repo.getCreatorDashboard(addr.data);
-    return c.json(dash);
+    return c.json({
+      ...dash,
+      tokens: dash.tokens.map((item) => ({
+        ...item,
+        token: {
+          ...item.token,
+          imageUrl: normalizeCachedImageUrl(item.token.metadataUri, item.token.imageUrl, origin),
+        },
+      })),
+    });
   });
 
   v1.get('/leaderboards/:kind', async (c) => {
@@ -205,8 +259,17 @@ export function createApiApp(deps: AppDependencies): Hono {
     if (!kind.success || !q.success) {
       return c.json(apiError('INVALID_PARAMS', 'Invalid leaderboard kind'), 400);
     }
+    const origin = getPublicOrigin(c);
     const rows = await deps.repo.getLeaderboard(kind.data, q.data.limit);
-    return c.json(rows);
+    return c.json(
+      rows.map((row) => ({
+        ...row,
+        token: {
+          ...row.token,
+          imageUrl: normalizeCachedImageUrl(row.token.metadataUri, row.token.imageUrl, origin),
+        },
+      })),
+    );
   });
 
   v1.get('/stats/global', async (c) => {
@@ -219,21 +282,33 @@ export function createApiApp(deps: AppDependencies): Hono {
     return c.json(stats);
   });
 
+  v1.get('/media/:cid', async (c) => {
+    const cid = c.req.param('cid');
+    if (!/^[a-zA-Z0-9_-]{8,128}$/.test(cid)) {
+      return c.json(apiError('INVALID_CID', 'Invalid media identifier'), 400);
+    }
+    const stored = await deps.repo.getTokenMetadataImage(`ipfs://${cid}`);
+    if (!stored) return c.json(apiError('NOT_FOUND', 'Media not found'), 404);
+    const match = stored.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+    if (!match) {
+      return c.redirect(stored, 302);
+    }
+    const mime = match[1]!;
+    const bytes = Buffer.from(match[2]!, 'base64');
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        'content-type': mime,
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+    });
+  });
+
   // Metadata upload: 10 uploads/hour per IP (Section 8)
   v1.post('/metadata', rateLimitMiddleware(deps.cache, 'metadata', 10, 3600), async (c) => {
     const form = await c.req.formData().catch(() => null);
     if (!form) {
       return c.json(apiError('INVALID_BODY', 'Expected multipart/form-data'), 400);
-    }
-
-    const imageFile = form.get('image');
-    if (!(imageFile instanceof File)) {
-      return c.json(apiError('MISSING_IMAGE', 'Image file is required'), 400);
-    }
-    const bytes = new Uint8Array(await imageFile.arrayBuffer());
-    const imgCheck = validateImageBuffer(bytes);
-    if (!imgCheck.ok) {
-      return c.json(apiError('INVALID_IMAGE', imgCheck.error), 400);
     }
 
     const fields = MetadataFieldsSchema.safeParse({
@@ -252,8 +327,49 @@ export function createApiApp(deps: AppDependencies): Hono {
       );
     }
 
-    const pinned = await deps.pinner.pinMetadata(bytes, imgCheck.mime, fields.data);
-    return c.json(pinned, 201);
+    const links = {
+      ...(fields.data.x ? { x: fields.data.x } : {}),
+      ...(fields.data.telegram ? { telegram: fields.data.telegram } : {}),
+      ...(fields.data.website ? { website: fields.data.website } : {}),
+    };
+
+    const imageFile = form.get('image');
+    if (imageFile instanceof File && imageFile.size > 0) {
+      const bytes = new Uint8Array(await imageFile.arrayBuffer());
+      const imgCheck = validateImageBuffer(bytes);
+      if (!imgCheck.ok) {
+        return c.json(apiError('INVALID_IMAGE', imgCheck.error), 400);
+      }
+      const pinned = await deps.pinner.pinMetadata(bytes, imgCheck.mime, fields.data);
+      const dataUrl = `data:${imgCheck.mime};base64,${Buffer.from(bytes).toString('base64')}`;
+      await deps.repo.saveTokenMetadataCache({
+        metadataUri: pinned.metadataURI,
+        metadataHash: pinned.metadataHash,
+        imageUrl: dataUrl,
+        description: fields.data.description || null,
+        links,
+      });
+      return c.json(pinned, 201);
+    }
+
+    // Metadata-only upload (description/links without image)
+    const metadataPayload = JSON.stringify({
+      name: fields.data.name,
+      symbol: fields.data.symbol,
+      description: fields.data.description,
+      links,
+    });
+    const metadataHash = keccak256(toHex(metadataPayload));
+    const metaCid = `bafkrei${createHash('sha256').update(metadataPayload).digest('hex').slice(0, 52)}`;
+    const metadataURI = `ipfs://${metaCid}`;
+    await deps.repo.saveTokenMetadataCache({
+      metadataUri: metadataURI,
+      metadataHash,
+      imageUrl: null,
+      description: fields.data.description || null,
+      links,
+    });
+    return c.json({ metadataURI, metadataHash, imageURI: '' }, 201);
   });
 
   v1.post('/notifications/subscribe', async (c) => {

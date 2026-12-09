@@ -213,15 +213,19 @@ export function CreateWizard({ locale }: { locale: string }) {
       let metadataHash: `0x${string}` =
         '0x0000000000000000000000000000000000000000000000000000000000000001';
 
-      if (imageFile) {
+      const xUrl = normalizeSocialUrl(values.x, 'x');
+      const tgUrl = normalizeSocialUrl(values.telegram, 'telegram');
+      const webUrl = normalizeSocialUrl(values.website, 'website');
+      const hasMetadata = Boolean(
+        imageFile || values.description.trim() || xUrl || tgUrl || webUrl,
+      );
+
+      if (hasMetadata) {
         const fd = new FormData();
-        fd.append('image', imageFile);
+        if (imageFile) fd.append('image', imageFile);
         fd.append('name', values.name.trim());
         fd.append('symbol', cleanSymbol);
         fd.append('description', values.description.trim());
-        const xUrl = normalizeSocialUrl(values.x, 'x');
-        const tgUrl = normalizeSocialUrl(values.telegram, 'telegram');
-        const webUrl = normalizeSocialUrl(values.website, 'website');
         if (xUrl) fd.append('x', xUrl);
         if (tgUrl) fd.append('telegram', tgUrl);
         if (webUrl) fd.append('website', webUrl);

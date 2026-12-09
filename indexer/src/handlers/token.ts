@@ -7,14 +7,15 @@ const DEAD_ADDR = '0x000000000000000000000000000000000000dead';
 
 export async function handleTransfer(
   event: {
-    args: { from: `0x${string}`; to: `0x${string}`; value: bigint };
+    args: { from: `0x${string}`; to: `0x${string}`; amount?: bigint; value?: bigint };
     block: { timestamp: bigint };
     log: { address: `0x${string}` };
   },
   context: PonderEventContext,
 ): Promise<void> {
   const tokenAddr = event.log.address;
-  const { from, to, value } = event.args;
+  const { from, to } = event.args;
+  const value = event.args.amount ?? event.args.value ?? 0n;
   if (value === 0n) return;
 
   const ts = Number(event.block.timestamp);
@@ -82,7 +83,11 @@ export async function handleTransfer(
 
   const toRow = await context.db.find(balances, { token: tokenAddr, holder: to });
   const prevToBal = toRow ? (toRow['balance'] as bigint) : 0n;
-  const nextToBal = prevToBal + value;
+  const isInitialProtocolMint =
+    from.toLowerCase() === ZERO_ADDR &&
+    (to.toLowerCase() === String(tokenRow['curve']).toLowerCase() ||
+      to.toLowerCase() === vestingLower);
+  const nextToBal = isInitialProtocolMint ? value : prevToBal + value;
   const acquiredAt =
     from.toLowerCase() === poolLower ? ts : toRow ? (toRow['lastAcquiredAt'] as number) : 0;
 

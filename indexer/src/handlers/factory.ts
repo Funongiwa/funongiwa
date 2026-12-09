@@ -1,8 +1,8 @@
 import { PARAMS } from '@funongiwa/config';
 import { curveSpotPriceWei } from '@funongiwa/sdk/math';
 import { launchFactoryAbi } from '@funongiwa/sdk/abi';
-import { tokens } from '../../ponder.schema.js';
-import { computeFloorMetrics } from '../lib/derived.js';
+import { balances, candles, tokens } from '../../ponder.schema.js';
+import { ALL_CANDLE_INTERVALS, candleBucket, computeFloorMetrics } from '../lib/derived.js';
 import { publishRealtime } from '../lib/pubsub.js';
 
 export interface PonderEventContext {
@@ -105,6 +105,60 @@ export async function handleLaunched(
     trustScore: null,
     trustGrade: null,
   });
+
+  // Seed protocol contract initial balances (on-chain mint Transfer logs fire before Launched).
+  const curveInitialBal = PARAMS.CURVE_TOKENS + PARAMS.POOL_TOKENS;
+  const existingCurveBal = await context.db.find(balances, {
+    token: args.token,
+    holder: args.curve,
+  });
+  if (!existingCurveBal) {
+    await context.db.insert(balances).values({
+      token: args.token,
+      holder: args.curve,
+      balance: curveInitialBal,
+      firstSeenAt: ts,
+      lastAcquiredAt: 0,
+    });
+  }
+  if (creatorAlloc > 0n) {
+    const existingVestBal = await context.db.find(balances, {
+      token: args.token,
+      holder: launch.vesting,
+    });
+    if (!existingVestBal) {
+      await context.db.insert(balances).values({
+        token: args.token,
+        holder: launch.vesting,
+        balance: creatorAlloc,
+        firstSeenAt: ts,
+        lastAcquiredAt: 0,
+      });
+    }
+  }
+
+  // Seed opening launch-price candle so newly created tokens have an immediate chart baseline.
+  for (const interval of ALL_CANDLE_INTERVALS) {
+    const bucket = candleBucket(ts, interval);
+    const existingCandle = await context.db.find(candles, {
+      token: args.token,
+      interval,
+      bucket,
+    });
+    if (!existingCandle) {
+      await context.db.insert(candles).values({
+        token: args.token,
+        interval,
+        bucket,
+        open: startPrice,
+        high: startPrice,
+        low: startPrice,
+        close: startPrice,
+        volumeEth: 0n,
+        trades: 0,
+      });
+    }
+  }
 
   await publishRealtime({
     channel: 'feed:new',

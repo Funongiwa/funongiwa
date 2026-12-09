@@ -1,5 +1,12 @@
+import { PARAMS } from '@funongiwa/config';
 import { candles, dailyStats, dailyTraders, tokens, trades } from '../../ponder.schema.js';
-import { ALL_CANDLE_INTERVALS, candleBucket, tradePriceWei, utcDayBucket } from '../lib/derived.js';
+import {
+  ALL_CANDLE_INTERVALS,
+  candleBucket,
+  computeFloorMetrics,
+  tradePriceWei,
+  utcDayBucket,
+} from '../lib/derived.js';
 import { publishNotify, publishRealtime } from '../lib/pubsub.js';
 import type { PonderEventContext } from './factory.js';
 
@@ -110,11 +117,21 @@ export async function handleTrade(
     });
   }
 
-  // Update token summary reserves & last price
+  // Update token summary reserves, floor price, & last price
   const tokenRow = await context.db.find(tokens, { address: args.token });
   if (tokenRow) {
+    const vaultEth = (tokenRow['vaultEth'] as bigint) ?? 0n;
+    const totalSupply = (tokenRow['totalSupply'] as bigint) ?? PARAMS.REF_SUPPLY;
+    const circulating =
+      args.venue === 0
+        ? args.tokensSold
+        : totalSupply > args.tokensSold
+          ? totalSupply - args.tokensSold
+          : 0n;
+    const { floorPriceWei } = computeFloorMetrics(vaultEth, circulating, priceWei);
     const patch: Record<string, unknown> = {
       lastPriceWei: priceWei,
+      floorPriceWei,
       lastTradeAt: ts,
       volume24h: (tokenRow['volume24h'] as bigint) + args.ethGross,
       trades24h: (tokenRow['trades24h'] as number) + 1,

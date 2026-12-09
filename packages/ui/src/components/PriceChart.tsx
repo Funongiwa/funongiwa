@@ -25,11 +25,24 @@ export function PriceChart({
   const [showTable, setShowTable] = useState(false);
 
   useEffect(() => {
-    if (showTable || !containerRef.current) return;
+    if (showTable || !containerRef.current || candles.length === 0) return;
     const el = containerRef.current;
     const style = getComputedStyle(document.documentElement);
     const borderColor = style.getPropertyValue('--border').trim() || '#D5DCD8';
     const textColor = style.getPropertyValue('--text-muted').trim() || '#5B6578';
+
+    const maxEth = candles.reduce((acc, c) => {
+      const h = Number(c.high) / 1e18;
+      return h > acc ? h : acc;
+    }, 0);
+    const scale =
+      maxEth > 0 && maxEth < 1e-9
+        ? 1e12
+        : maxEth > 0 && maxEth < 1e-6
+          ? 1e9
+          : maxEth > 0 && maxEth < 1e-3
+            ? 1e6
+            : 1;
 
     const chart = createChart(el, {
       width: el.clientWidth || 600,
@@ -37,11 +50,17 @@ export function PriceChart({
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
         textColor,
-        fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+        fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
       },
       grid: {
         vertLines: { color: borderColor },
         horzLines: { color: borderColor },
+      },
+      timeScale: {
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: 2,
+        barSpacing: 16,
       },
       handleScroll: { mouseWheel: false, pressedMouseMove: true },
       handleScale: { mouseWheel: false, pinch: true },
@@ -55,21 +74,22 @@ export function PriceChart({
       borderVisible: false,
       priceFormat: {
         type: 'custom',
-        minMove: 1e-12,
-        formatter: (price: number) => {
-          if (price <= 0) return '0';
-          if (price < 0.0001) return price.toExponential(2);
-          return price.toFixed(6);
+        minMove: 0.0001,
+        formatter: (scaledPrice: number) => {
+          const eth = scaledPrice / scale;
+          if (eth <= 0) return '0';
+          const wei = BigInt(Math.max(1, Math.round(eth * 1e18)));
+          return formatTinyPriceEth(wei);
         },
       },
     });
 
     const data = candles.map((c) => ({
       time: c.bucket as UTCTimestamp,
-      open: Number(c.open) / 1e18,
-      high: Number(c.high) / 1e18,
-      low: Number(c.low) / 1e18,
-      close: Number(c.close) / 1e18,
+      open: (Number(c.open) / 1e18) * scale,
+      high: (Number(c.high) / 1e18) * scale,
+      low: (Number(c.low) / 1e18) * scale,
+      close: (Number(c.close) / 1e18) * scale,
     }));
     series.setData(data);
     chart.timeScale().fitContent();
@@ -157,6 +177,16 @@ export function PriceChart({
               ))}
             </tbody>
           </table>
+        </div>
+      ) : candles.length === 0 ? (
+        <div
+          aria-label={summaryText}
+          className="flex h-[300px] w-full flex-col items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-4 text-center"
+        >
+          <p className="text-sm font-semibold text-text">Waiting for first trade</p>
+          <p className="text-xs text-muted">
+            Price candles appear automatically once trades are indexed on-chain.
+          </p>
         </div>
       ) : (
         <div

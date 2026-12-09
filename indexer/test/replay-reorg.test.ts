@@ -196,7 +196,7 @@ function makeRecordedBaseBlocks(): RecordedLog[] {
         );
         await handleTransfer(
           {
-            args: { from: ZERO, to: CURVE, value: PARAMS.CURVE_TOKENS + PARAMS.POOL_TOKENS },
+            args: { from: ZERO, to: CURVE, amount: PARAMS.CURVE_TOKENS + PARAMS.POOL_TOKENS },
             block: { timestamp: BigInt(T0) },
             log: { address: TOKEN },
           },
@@ -211,7 +211,7 @@ function makeRecordedBaseBlocks(): RecordedLog[] {
         const out = 40_000_000n * PARAMS.WAD;
         await handleTransfer(
           {
-            args: { from: CURVE, to: ALICE, value: out },
+            args: { from: CURVE, to: ALICE, amount: out },
             block: { timestamp: BigInt(T0 + 120) },
             log: { address: TOKEN },
           },
@@ -245,7 +245,7 @@ function makeRecordedBaseBlocks(): RecordedLog[] {
         const out = 60_000_000n * PARAMS.WAD;
         await handleTransfer(
           {
-            args: { from: CURVE, to: BOB, value: out },
+            args: { from: CURVE, to: BOB, amount: out },
             block: { timestamp: BigInt(T0 + 240) },
             log: { address: TOKEN },
           },
@@ -358,7 +358,7 @@ function makeCanonicalBlocks104To108(): RecordedLog[] {
         const redeemedTokens = 10_000_000n * PARAMS.WAD;
         await handleTransfer(
           {
-            args: { from: ALICE, to: ZERO, value: redeemedTokens },
+            args: { from: ALICE, to: ZERO, amount: redeemedTokens },
             block: { timestamp: BigInt(T0 + 4200) },
             log: { address: TOKEN },
           },
