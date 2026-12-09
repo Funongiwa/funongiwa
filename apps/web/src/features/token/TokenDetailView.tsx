@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAppKit } from '@reown/appkit/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -68,7 +69,6 @@ import { useTradeStore } from '../../store/tradeStore.js';
 import { useTradeQuote } from '../../hooks/useTradeQuote.js';
 import { useRealtimeSubscription } from '../../hooks/useRealtimeSubscription.js';
 import { useToast } from '../../components/Providers.js';
-import { WalletConnectModal } from '../../components/WalletConnectModal.js';
 
 const LazyPriceChart = dynamic(() => import('@funongiwa/ui').then((mod) => mod.PriceChart), {
   ssr: false,
@@ -85,6 +85,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
 
+  const { open } = useAppKit();
   const { address: account } = useAccount();
   const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
@@ -96,7 +97,6 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   const [interval, setInterval] = useState<CandleInterval>('15m');
   const [infoTab, setInfoTab] = useState<'activity' | 'holders' | 'about'>('activity');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
 
@@ -224,7 +224,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
 
   const executeTrade = async () => {
     if (!account) {
-      setWalletModalOpen(true);
+      void open({ view: 'Connect' });
       return;
     }
     if (!publicClient) {
@@ -854,7 +854,6 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
           </Button>
         </div>
       </ModalSheet>
-      <WalletConnectModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
     </div>
   );
 }

@@ -1,15 +1,15 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useAppKit } from '@reown/appkit/react';
 import {
   ArrowUpRight,
   BookOpen,
   Compass,
   Droplets,
-  LogOut,
   Moon,
   PlusCircle,
   ShieldCheck,
@@ -17,12 +17,11 @@ import {
   Trophy,
   Wallet,
 } from 'lucide-react';
-import { useAccount, useBalance, useDisconnect } from 'wagmi';
-import { Button, formatEth, ModalSheet, shortAddress, Wordmark } from '@funongiwa/ui';
+import { useAccount, useBalance } from 'wagmi';
+import { Button, formatEth, shortAddress, Wordmark } from '@funongiwa/ui';
 import { EXPECTED_CHAIN_ID, getActiveDeployment, getExpectedChain } from '../lib/chain.js';
 import { useVerifiedNetwork } from '../hooks/useVerifiedNetwork.js';
 import { useTheme } from './Providers.js';
-import { WalletConnectModal } from './WalletConnectModal.js';
 
 const FAUCET_URL = 'https://faucet.giwa.io';
 const GITHUB_URL = 'https://github.com/Funongiwa/funongiwa';
@@ -32,12 +31,10 @@ export function AppShell({ locale, children }: { locale: string; children: React
   const tFooter = useTranslations('footer');
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
+  const { open } = useAppKit();
   const { address, isConnected } = useAccount();
   const { data: ethBalance } = useBalance({ address, chainId: EXPECTED_CHAIN_ID });
-  const { disconnect } = useDisconnect();
   const { wrongNetwork, switching, switchToVerifiedChain } = useVerifiedNetwork();
-  const [walletModalOpen, setWalletModalOpen] = useState(false);
-  const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   const expectedChain = getExpectedChain();
   const deployment = getActiveDeployment();
@@ -147,7 +144,7 @@ export function AppShell({ locale, children }: { locale: string; children: React
                 <span className="text-xs font-bold">{t('switchNetwork')}</span>
               </Button>
             ) : isConnected && address ? (
-              <Button variant="secondary" size="md" onClick={() => setAccountModalOpen(true)}>
+              <Button variant="secondary" size="md" onClick={() => void open({ view: 'Account' })}>
                 <Wallet className="h-4 w-4" aria-hidden="true" />
                 {ethBalance ? (
                   <span className="hidden font-mono text-xs text-muted sm:inline">
@@ -161,7 +158,7 @@ export function AppShell({ locale, children }: { locale: string; children: React
                 variant="primary"
                 size="md"
                 aria-label={t('connectWallet')}
-                onClick={() => setWalletModalOpen(true)}
+                onClick={() => void open({ view: 'Connect' })}
               >
                 <Wallet className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('connectWallet')}</span>
@@ -389,51 +386,6 @@ export function AppShell({ locale, children }: { locale: string; children: React
           );
         })}
       </nav>
-
-      <WalletConnectModal
-        open={walletModalOpen}
-        onClose={() => setWalletModalOpen(false)}
-        title={t('connectWallet')}
-      />
-
-      <ModalSheet
-        open={accountModalOpen}
-        onClose={() => setAccountModalOpen(false)}
-        title={address ? shortAddress(address) : t('connectWallet')}
-      >
-        <div className="flex flex-col gap-3">
-          {ethBalance ? (
-            <div className="rounded-md border border-border bg-surface-2 p-3 font-mono text-sm">
-              <span className="block text-[11px] font-sans text-muted">{networkLabel}</span>
-              <span className="mt-0.5 block font-bold text-text">
-                {formatEth(ethBalance.value)} ETH
-              </span>
-            </div>
-          ) : null}
-          {address ? (
-            <a
-              href={`${explorerUrl}/address/${address}`}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-surface-2"
-            >
-              <span>{tFooter('explorer')}</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </a>
-          ) : null}
-          <Button
-            variant="danger-trade"
-            size="lg"
-            onClick={() => {
-              disconnect();
-              setAccountModalOpen(false);
-            }}
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>{t('disconnect')}</span>
-          </Button>
-        </div>
-      </ModalSheet>
     </div>
   );
 }

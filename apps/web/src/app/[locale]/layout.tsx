@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { Geist, IBM_Plex_Mono, Instrument_Sans } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -53,6 +54,8 @@ export default async function LocaleLayout({
   }
   setRequestLocale(locale);
   const messages = await getMessages();
+  const headersList = await headers();
+  const cookies = headersList.get('cookie');
 
   return (
     <html
@@ -69,7 +72,7 @@ export default async function LocaleLayout({
           }}
         />
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <Providers>
+          <Providers cookies={cookies}>
             <AppShell locale={locale}>{children}</AppShell>
           </Providers>
         </NextIntlClientProvider>

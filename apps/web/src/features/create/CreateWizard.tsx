@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAppKit } from '@reown/appkit/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -45,7 +46,6 @@ import { uploadMetadata } from '../../lib/api.js';
 import { EXPECTED_CHAIN_ID, getActiveDeployment } from '../../lib/chain.js';
 import { useVerifiedNetwork } from '../../hooks/useVerifiedNetwork.js';
 import { useToast } from '../../components/Providers.js';
-import { WalletConnectModal } from '../../components/WalletConnectModal.js';
 
 const CreateSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(32, 'Max 32 characters'),
@@ -71,6 +71,7 @@ type CreateFormValues = z.infer<typeof CreateSchema>;
 export function CreateWizard({ locale }: { locale: string }) {
   const t = useTranslations('create');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
+  const { open } = useAppKit();
   const { address, isConnected } = useAccount();
   const { data: ethBalance } = useBalance({ address, chainId: EXPECTED_CHAIN_ID });
   const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
@@ -92,7 +93,6 @@ export function CreateWizard({ locale }: { locale: string }) {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [launchedAddr, setLaunchedAddr] = useState<string | null>(null);
-  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
 
   const form = useForm<CreateFormValues>({
@@ -141,7 +141,7 @@ export function CreateWizard({ locale }: { locale: string }) {
   const onLaunch = async () => {
     setLaunchError(null);
     if (!address || !isConnected) {
-      setWalletModalOpen(true);
+      void open({ view: 'Connect' });
       return;
     }
     if (wrongNetwork) {
@@ -694,7 +694,7 @@ export function CreateWizard({ locale }: { locale: string }) {
             {t('next')}
           </Button>
         ) : !isConnected ? (
-          <Button variant="primary" size="lg" onClick={() => setWalletModalOpen(true)}>
+          <Button variant="primary" size="lg" onClick={() => void open({ view: 'Connect' })}>
             <Wallet className="h-4 w-4" aria-hidden="true" />
             <span>Connect Wallet</span>
           </Button>
@@ -714,8 +714,6 @@ export function CreateWizard({ locale }: { locale: string }) {
           </Button>
         )}
       </div>
-
-      <WalletConnectModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
     </div>
   );
 }

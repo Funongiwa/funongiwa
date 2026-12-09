@@ -1,5 +1,6 @@
-import { createConfig, http, injected, type CreateConnectorFn } from 'wagmi';
-import { walletConnect } from 'wagmi/connectors';
+import { http, type Config } from 'wagmi';
+import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
+import { defineChain, type AppKitNetwork } from '@reown/appkit/networks';
 import {
   getVerifiedChain,
   giwaSepolia,
@@ -16,7 +17,63 @@ export const EXPECTED_CHAIN_ID = Number(defaultChainId);
 export const EXPECTED_RPC_URL =
   process.env['NEXT_PUBLIC_RPC_URL'] ??
   (EXPECTED_CHAIN_ID === giwaSepolia.id ? 'https://sepolia-rpc.giwa.io' : 'http://127.0.0.1:8545');
-const WALLETCONNECT_PROJECT_ID = process.env['NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID'] ?? '';
+
+const rawProjectId =
+  process.env['NEXT_PUBLIC_PROJECT_ID'] ?? process.env['NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID'];
+
+export const REOWN_PROJECT_ID =
+  rawProjectId && rawProjectId !== 'replace_with_reown_project_id'
+    ? rawProjectId
+    : '6dd15fedd1713e0388fe0cbbdb6cf03c';
+
+export const giwaSepoliaNetwork: AppKitNetwork = defineChain({
+  id: giwaSepolia.id,
+  caipNetworkId: `eip155:${giwaSepolia.id}`,
+  chainNamespace: 'eip155',
+  name: giwaSepolia.name,
+  nativeCurrency: giwaSepolia.nativeCurrency,
+  rpcUrls: {
+    default: { http: [...giwaSepolia.rpcUrls.default.http] },
+  },
+  blockExplorers: {
+    default: {
+      name: giwaSepolia.blockExplorers?.default.name ?? 'Giwa Sepolia Explorer',
+      url: giwaSepolia.blockExplorers?.default.url ?? 'https://sepolia-explorer.giwa.io',
+    },
+  },
+  testnet: true,
+});
+
+export const localAnvilNetwork: AppKitNetwork = defineChain({
+  id: localAnvil.id,
+  caipNetworkId: `eip155:${localAnvil.id}`,
+  chainNamespace: 'eip155',
+  name: localAnvil.name,
+  nativeCurrency: localAnvil.nativeCurrency,
+  rpcUrls: {
+    default: { http: [...localAnvil.rpcUrls.default.http] },
+  },
+  blockExplorers: {
+    default: {
+      name: localAnvil.blockExplorers?.default.name ?? 'Local Explorer',
+      url: localAnvil.blockExplorers?.default.url ?? 'http://127.0.0.1:8545',
+    },
+  },
+  testnet: true,
+});
+
+export const appKitNetworks: [AppKitNetwork, ...AppKitNetwork[]] =
+  EXPECTED_CHAIN_ID === giwaSepolia.id
+    ? [giwaSepoliaNetwork]
+    : [localAnvilNetwork, giwaSepoliaNetwork];
+
+export const appKitMetadata = {
+  name: 'FunOnGiwa',
+  description:
+    'Fixed-supply token launchpad on Giwa with bonding curves, protocol-owned pools, and reserve-backed floor vaults.',
+  url: 'https://funongiwa.fun',
+  icons: ['https://funongiwa.fun/icon.svg'],
+};
 
 export function getExpectedChain(): Chain {
   return getVerifiedChain(EXPECTED_CHAIN_ID) ?? localAnvil;
@@ -30,30 +87,14 @@ export function getActiveDeployment(): Deployment | undefined {
   return getDeployment(EXPECTED_CHAIN_ID);
 }
 
-const connectors: CreateConnectorFn[] = [injected()];
-if (WALLETCONNECT_PROJECT_ID && WALLETCONNECT_PROJECT_ID !== 'replace_with_reown_project_id') {
-  connectors.push(
-    walletConnect({
-      projectId: WALLETCONNECT_PROJECT_ID,
-      showQrModal: true,
-      metadata: {
-        name: 'FunOnGiwa',
-        description: 'Token launchpad on Giwa',
-        url: 'https://funongiwa.fun',
-        icons: ['https://funongiwa.fun/favicon.ico'],
-      },
-    }),
-  );
-}
-
-export const wagmiConfig = createConfig({
-  chains:
-    EXPECTED_CHAIN_ID === giwaSepolia.id ? [giwaSepolia, localAnvil] : [localAnvil, giwaSepolia],
-  connectors,
-  multiInjectedProviderDiscovery: true,
+export const wagmiAdapter = new WagmiAdapter({
+  ssr: true,
+  projectId: REOWN_PROJECT_ID,
+  networks: appKitNetworks,
   transports: {
     [localAnvil.id]: http(localAnvil.rpcUrls.default.http[0]),
     [giwaSepolia.id]: http(giwaSepolia.rpcUrls.default.http[0]),
   },
-  ssr: true,
 });
+
+export const wagmiConfig: Config = wagmiAdapter.wagmiConfig as unknown as Config;

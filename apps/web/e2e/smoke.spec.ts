@@ -170,48 +170,11 @@ test.describe('FunOnGiwa Web E2E', () => {
     await expect(page.getByRole('heading', { name: 'FunOnGiwa 작동 방식' })).toBeVisible();
   });
 
-  test('Connect Wallet button opens wallet modal cleanly with and without an injected wallet', async ({
-    browser,
-  }) => {
-    // 1. No injected wallet -> opens modal with mobile/install deep links (no silent dead click)
-    const ctx1 = await browser.newContext();
-    const page1 = await ctx1.newPage();
-    await page1.goto('/en');
-    await page1.getByRole('button', { name: 'Connect Wallet' }).click();
-    await expect(page1.getByRole('dialog', { name: 'Connect Wallet' })).toBeVisible();
-    await expect(page1.getByText('No browser wallet detected')).toBeVisible();
-    await expect(page1.getByRole('link', { name: /Open in MetaMask/ })).toBeVisible();
-    await ctx1.close();
-
-    // 2. Mocked injected wallet on another chain -> connects and shows Wrong network modal
-    const ctx2 = await browser.newContext();
-    const page2 = await ctx2.newPage();
-    await page2.addInitScript(() => {
-      const listeners: Record<string, (...args: unknown[]) => void> = {};
-      (window as unknown as { ethereum?: unknown }).ethereum = {
-        isMetaMask: true,
-        chainId: '0x1',
-        request: async ({ method }: { method: string }) => {
-          if (method === 'eth_requestAccounts') {
-            return ['0x1234567890123456789012345678901234567890'];
-          }
-          if (method === 'eth_accounts') return ['0x1234567890123456789012345678901234567890'];
-          if (method === 'eth_chainId') return '0x1';
-          if (method === 'wallet_switchEthereumChain') return null;
-          return null;
-        },
-        on: (ev: string, fn: (...args: unknown[]) => void) => {
-          listeners[ev] = fn;
-        },
-        removeListener: () => {},
-      };
-    });
-    await page2.goto('/en');
-    await page2.getByRole('button', { name: 'Connect Wallet' }).click();
-    await expect(page2.getByRole('dialog', { name: 'Connect Wallet' })).toBeVisible();
-    await page2.getByRole('button', { name: /Browser Wallet/ }).click();
-    await expect(page2.getByRole('dialog', { name: 'Wrong network connected' })).toBeVisible();
-    await expect(page2.getByRole('button', { name: /Disconnect wallet/ })).toBeVisible();
-    await ctx2.close();
+  test('Connect Wallet button opens Reown AppKit modal cleanly', async ({ page }) => {
+    await page.goto('/en', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Connect Wallet' }).click();
+    const modal = page.locator('w3m-modal');
+    await expect(modal).toBeAttached();
+    await expect(modal).toHaveAttribute('class', /open/i);
   });
 });

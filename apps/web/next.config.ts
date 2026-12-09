@@ -40,6 +40,11 @@ const connectSources = Array.from(
     'wss://*.walletconnect.com',
     'https://*.walletconnect.org',
     'wss://*.walletconnect.org',
+    'https://*.reown.com',
+    'wss://*.reown.com',
+    'https://*.web3modal.org',
+    'https://*.web3modal.com',
+    'https://cca-lite.coinbase.com',
     ...dynamicConnectOrigins,
   ]),
 ).join(' ');
@@ -47,10 +52,11 @@ const connectSources = Array.from(
 const cspHeader = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' https://fonts.gstatic.com",
+  "font-src 'self' https://fonts.gstatic.com https://fonts.reown.com data:",
   `connect-src ${connectSources}`,
+  "frame-src 'self' https://verify.walletconnect.org https://verify.walletconnect.com https://secure.walletconnect.org https://secure.walletconnect.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -63,6 +69,9 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ['lucide-react', '@funongiwa/ui'],
   },
   webpack: (config) => {
+    config.externals = Array.isArray(config.externals)
+      ? [...config.externals, 'pino-pretty', 'lokijs', 'encoding']
+      : config.externals;
     config.resolve.extensionAlias = {
       '.js': ['.ts', '.tsx', '.js'],
       '.mjs': ['.mts', '.mjs'],

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAppKit } from '@reown/appkit/react';
 import { Bell, Compass, Wallet } from 'lucide-react';
 import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
 import { PARAMS } from '@funongiwa/config';
@@ -26,10 +27,10 @@ import {
 import { getPortfolio, getTokenDetail, subscribeNotifications } from '../../lib/api.js';
 import { getExpectedChain } from '../../lib/chain.js';
 import { useToast } from '../../components/Providers.js';
-import { WalletConnectModal } from '../../components/WalletConnectModal.js';
 
 export function PortfolioView({ locale }: { locale: string }) {
   const t = useTranslations('portfolio');
+  const { open } = useAppKit();
   const { address } = useAccount();
   const publicClient = usePublicClient();
   const { writeContractAsync } = useWriteContract();
@@ -39,7 +40,6 @@ export function PortfolioView({ locale }: { locale: string }) {
   const [tab, setTab] = useState<'holdings' | 'rewards' | 'activity'>('holdings');
   const [claimingAll, setClaimingAll] = useState(false);
   const [alertModalOpen, setAlertModalOpen] = useState(false);
-  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [channel, setChannel] = useState<'telegram' | 'email'>('telegram');
   const [target, setTarget] = useState('');
   const [savingAlert, setSavingAlert] = useState(false);
@@ -54,7 +54,7 @@ export function PortfolioView({ locale }: { locale: string }) {
   });
 
   const openConnect = () => {
-    setWalletModalOpen(true);
+    void open({ view: 'Connect' });
   };
 
   const handleClaimAll = async () => {
@@ -303,12 +303,6 @@ export function PortfolioView({ locale }: { locale: string }) {
           </Button>
         </div>
       </ModalSheet>
-
-      <WalletConnectModal
-        open={walletModalOpen}
-        onClose={() => setWalletModalOpen(false)}
-        title={t('connectBtn')}
-      />
     </div>
   );
 }
