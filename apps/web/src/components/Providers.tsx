@@ -32,13 +32,22 @@ export function useTheme() {
 }
 
 function NetworkGuardMount() {
-  const { wrongNetwork, expectedChain, switchToVerifiedChain, switching } = useVerifiedNetwork();
+  const {
+    wrongNetwork,
+    expectedChain,
+    switchToVerifiedChain,
+    disconnectWallet,
+    switchError,
+    switching,
+  } = useVerifiedNetwork();
   return (
     <NetworkBanner
       wrongNetwork={wrongNetwork}
       expectedChainName={expectedChain.name}
       expectedChainId={expectedChain.id}
       onSwitchNetwork={switchToVerifiedChain}
+      onDisconnect={disconnectWallet}
+      errorMessage={switchError}
       switching={switching}
     />
   );

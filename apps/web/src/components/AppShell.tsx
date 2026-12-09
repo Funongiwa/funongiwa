@@ -17,10 +17,12 @@ import {
   Trophy,
   Wallet,
 } from 'lucide-react';
-import { useAccount, useBalance, useConnect, useDisconnect, useSwitchChain } from 'wagmi';
+import { useAccount, useBalance, useDisconnect } from 'wagmi';
 import { Button, formatEth, ModalSheet, shortAddress, Wordmark } from '@funongiwa/ui';
 import { EXPECTED_CHAIN_ID, getActiveDeployment, getExpectedChain } from '../lib/chain.js';
+import { useVerifiedNetwork } from '../hooks/useVerifiedNetwork.js';
 import { useTheme } from './Providers.js';
+import { WalletConnectModal } from './WalletConnectModal.js';
 
 const FAUCET_URL = 'https://faucet.giwa.io';
 const GITHUB_URL = 'https://github.com/Funongiwa/funongiwa';
@@ -30,11 +32,10 @@ export function AppShell({ locale, children }: { locale: string; children: React
   const tFooter = useTranslations('footer');
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const { address, isConnected, chainId } = useAccount();
-  const { data: ethBalance } = useBalance({ address });
-  const { connect, connectors } = useConnect();
+  const { address, isConnected } = useAccount();
+  const { data: ethBalance } = useBalance({ address, chainId: EXPECTED_CHAIN_ID });
   const { disconnect } = useDisconnect();
-  const { switchChain } = useSwitchChain();
+  const { wrongNetwork, switching, switchToVerifiedChain } = useVerifiedNetwork();
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
@@ -44,7 +45,6 @@ export function AppShell({ locale, children }: { locale: string; children: React
     expectedChain.blockExplorers?.default.url ?? 'https://sepolia-explorer.giwa.io';
   const isLiveTestnet = EXPECTED_CHAIN_ID === 91342;
   const networkLabel = isLiveTestnet ? t('networkLive') : t('networkLocal');
-  const wrongNetwork = isConnected && chainId !== undefined && chainId !== EXPECTED_CHAIN_ID;
 
   const otherLocale = locale === 'ko' ? 'en' : 'ko';
   const switchedPath = pathname.replace(/^\/(en|ko)/, `/${otherLocale}`) || `/${otherLocale}`;
@@ -141,7 +141,8 @@ export function AppShell({ locale, children }: { locale: string; children: React
               <Button
                 variant="danger-trade"
                 size="md"
-                onClick={() => switchChain({ chainId: EXPECTED_CHAIN_ID })}
+                loading={switching}
+                onClick={switchToVerifiedChain}
               >
                 <span className="text-xs font-bold">{t('switchNetwork')}</span>
               </Button>
@@ -160,13 +161,7 @@ export function AppShell({ locale, children }: { locale: string; children: React
                 variant="primary"
                 size="md"
                 aria-label={t('connectWallet')}
-                onClick={() => {
-                  if (connectors.length > 1) {
-                    setWalletModalOpen(true);
-                  } else if (connectors[0]) {
-                    connect({ connector: connectors[0] });
-                  }
-                }}
+                onClick={() => setWalletModalOpen(true)}
               >
                 <Wallet className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('connectWallet')}</span>
@@ -395,27 +390,11 @@ export function AppShell({ locale, children }: { locale: string; children: React
         })}
       </nav>
 
-      <ModalSheet
+      <WalletConnectModal
         open={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
         title={t('connectWallet')}
-      >
-        <div className="flex flex-col gap-2">
-          {connectors.map((c) => (
-            <Button
-              key={c.uid}
-              variant="secondary"
-              size="lg"
-              onClick={() => {
-                connect({ connector: c });
-                setWalletModalOpen(false);
-              }}
-            >
-              {c.name}
-            </Button>
-          ))}
-        </div>
-      </ModalSheet>
+      />
 
       <ModalSheet
         open={accountModalOpen}

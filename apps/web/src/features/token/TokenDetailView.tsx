@@ -63,11 +63,12 @@ import {
   getTokenDetail,
   getTokenHolders,
 } from '../../lib/api.js';
-import { getExpectedChain } from '../../lib/chain.js';
+import { EXPECTED_CHAIN_ID, getExpectedChain } from '../../lib/chain.js';
 import { useTradeStore } from '../../store/tradeStore.js';
 import { useTradeQuote } from '../../hooks/useTradeQuote.js';
 import { useRealtimeSubscription } from '../../hooks/useRealtimeSubscription.js';
 import { useToast } from '../../components/Providers.js';
+import { WalletConnectModal } from '../../components/WalletConnectModal.js';
 
 const LazyPriceChart = dynamic(() => import('@funongiwa/ui').then((mod) => mod.PriceChart), {
   ssr: false,
@@ -85,7 +86,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   const { pushToast } = useToast();
 
   const { address: account } = useAccount();
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const { signTypedDataAsync } = useSignTypedData();
   const expectedChain = getExpectedChain();
@@ -95,6 +96,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   const [interval, setInterval] = useState<CandleInterval>('15m');
   const [infoTab, setInfoTab] = useState<'activity' | 'holders' | 'about'>('activity');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
 
@@ -183,7 +185,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
     enabled: Boolean(token),
   });
 
-  const { data: ethBal } = useBalance({ address: account });
+  const { data: ethBal } = useBalance({ address: account, chainId: EXPECTED_CHAIN_ID });
   const { data: tokBalRaw } = useReadContract({
     address: (token?.address ?? address) as `0x${string}`,
     abi: launchTokenAbi,
@@ -221,7 +223,11 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   ]);
 
   const executeTrade = async () => {
-    if (!account || !publicClient) {
+    if (!account) {
+      setWalletModalOpen(true);
+      return;
+    }
+    if (!publicClient) {
       pushToast({ kind: 'error', message: tToken('connectFirst') });
       return;
     }
@@ -848,6 +854,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
           </Button>
         </div>
       </ModalSheet>
+      <WalletConnectModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
     </div>
   );
 }

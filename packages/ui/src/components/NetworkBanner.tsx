@@ -7,6 +7,8 @@ export interface NetworkBannerProps {
   expectedChainName: string;
   expectedChainId: number;
   onSwitchNetwork?: () => void;
+  onDisconnect?: () => void;
+  errorMessage?: string | null;
   switching?: boolean;
   rpcDegraded?: boolean;
 }
@@ -16,6 +18,8 @@ export function NetworkBanner({
   expectedChainName,
   expectedChainId,
   onSwitchNetwork,
+  onDisconnect,
+  errorMessage = null,
   switching = false,
   rpcDegraded = false,
 }: NetworkBannerProps) {
@@ -45,11 +49,26 @@ export function NetworkBanner({
               ID <span className="font-mono">{expectedChainId}</span>) before continuing.
             </p>
           </div>
-          {onSwitchNetwork ? (
-            <Button variant="primary" size="lg" loading={switching} onClick={onSwitchNetwork}>
-              Switch to {expectedChainName}
-            </Button>
+          {errorMessage ? (
+            <p
+              role="alert"
+              className="rounded-md border border-danger/40 bg-danger/15 p-3 text-xs text-danger-text"
+            >
+              {errorMessage}
+            </p>
           ) : null}
+          <div className="flex flex-col gap-2">
+            {onSwitchNetwork ? (
+              <Button variant="primary" size="lg" loading={switching} onClick={onSwitchNetwork}>
+                Switch to {expectedChainName}
+              </Button>
+            ) : null}
+            {onDisconnect ? (
+              <Button variant="secondary" size="md" onClick={onDisconnect}>
+                Disconnect wallet
+              </Button>
+            ) : null}
+          </div>
         </div>
       </ModalSheet>
     </>

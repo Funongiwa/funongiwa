@@ -6,9 +6,21 @@ import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Check, CheckCircle2, Rocket, ShieldCheck, Upload } from 'lucide-react';
-import { parseEther } from 'viem';
-import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Droplets,
+  Rocket,
+  ShieldCheck,
+  Upload,
+  Wallet,
+} from 'lucide-react';
+import { decodeEventLog, parseEther } from 'viem';
+import { useAccount, useBalance, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { PARAMS } from '@funongiwa/config';
 import { launchFactoryAbi } from '@funongiwa/sdk/abi';
 import { decodeContractError } from '@funongiwa/sdk/errors';
@@ -30,8 +42,10 @@ import {
   TokenAvatar,
 } from '@funongiwa/ui';
 import { uploadMetadata } from '../../lib/api.js';
-import { getActiveDeployment } from '../../lib/chain.js';
+import { EXPECTED_CHAIN_ID, getActiveDeployment } from '../../lib/chain.js';
+import { useVerifiedNetwork } from '../../hooks/useVerifiedNetwork.js';
 import { useToast } from '../../components/Providers.js';
+import { WalletConnectModal } from '../../components/WalletConnectModal.js';
 
 const CreateSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(32, 'Max 32 characters'),
@@ -57,9 +71,12 @@ type CreateFormValues = z.infer<typeof CreateSchema>;
 export function CreateWizard({ locale }: { locale: string }) {
   const t = useTranslations('create');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
-  const { address } = useAccount();
-  const publicClient = usePublicClient();
+  const { address, isConnected } = useAccount();
+  const { data: ethBalance } = useBalance({ address, chainId: EXPECTED_CHAIN_ID });
+  const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
+  const queryClient = useQueryClient();
+  const { wrongNetwork, switching, switchToVerifiedChain, expectedChain } = useVerifiedNetwork();
   const { pushToast } = useToast();
   const deployment = getActiveDeployment();
 
@@ -75,6 +92,8 @@ export function CreateWizard({ locale }: { locale: string }) {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [launchedAddr, setLaunchedAddr] = useState<string | null>(null);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
 
   const form = useForm<CreateFormValues>({
     resolver: zodResolver(CreateSchema),
@@ -117,13 +136,25 @@ export function CreateWizard({ locale }: { locale: string }) {
 
   const floorRatioBps = estimatedGraduationFloorRatioBps(seedWei);
   const totalCostWei = seedWei + PARAMS.CREATION_FEE;
+  const insufficientBalance = Boolean(ethBalance && ethBalance.value < totalCostWei);
 
   const onLaunch = async () => {
-    if (!address || !publicClient || !deployment) {
+    setLaunchError(null);
+    if (!address || !isConnected) {
+      setWalletModalOpen(true);
+      return;
+    }
+    if (wrongNetwork) {
+      switchToVerifiedChain();
+      return;
+    }
+    if (!publicClient || !deployment) {
+      setLaunchError(t('toastConnect'));
       pushToast({ kind: 'error', message: t('toastConnect') });
       return;
     }
     if (!values.disclosed) {
+      setLaunchError(t('toastAcceptDisclosure'));
       pushToast({ kind: 'error', message: t('toastAcceptDisclosure') });
       return;
     }
@@ -167,12 +198,39 @@ export function CreateWizard({ locale }: { locale: string }) {
       const txHash = await writeContractAsync(request);
       pushToast({ kind: 'pending', message: t('toastLaunching') });
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
-      const launchedToken = receipt.logs[0]?.address ?? deployment.factory;
-      setLaunchedAddr(launchedToken);
+
+      let launchedToken: string | undefined;
+      for (const log of receipt.logs) {
+        if (log.address.toLowerCase() !== deployment.factory.toLowerCase()) continue;
+        try {
+          const decoded = decodeEventLog({
+            abi: launchFactoryAbi,
+            data: log.data,
+            topics: log.topics,
+          });
+          if (decoded.eventName === 'Launched' && 'token' in decoded.args) {
+            launchedToken = String(decoded.args.token);
+            break;
+          }
+        } catch {
+          // Ignore non-matching logs
+        }
+      }
+      setLaunchedAddr(launchedToken ?? receipt.logs[0]?.address ?? deployment.factory);
+      void queryClient.invalidateQueries({ queryKey: ['tokens'] });
       pushToast({ kind: 'success', message: t('toastLaunched', { symbol: cleanSymbol }) });
     } catch (err) {
       const decoded = decodeContractError(err, [launchFactoryAbi]);
-      pushToast({ kind: 'error', message: decoded.errorName ?? t('toastFailed') });
+      const raw = err instanceof Error ? err.message : '';
+      const friendly =
+        decoded.errorName ??
+        (/insufficient funds/i.test(raw)
+          ? `Insufficient ETH on ${expectedChain.name}. You need at least ${formatEth(totalCostWei)} ETH + gas.`
+          : /User rejected|4001/i.test(raw)
+            ? 'Transaction was rejected in your wallet.'
+            : t('toastFailed'));
+      setLaunchError(friendly);
+      pushToast({ kind: 'error', message: friendly });
     } finally {
       setSubmitting(false);
     }
@@ -568,11 +626,51 @@ export function CreateWizard({ locale }: { locale: string }) {
             <input
               type="checkbox"
               checked={values.disclosed}
-              onChange={(e) => form.setValue('disclosed', e.target.checked)}
+              onChange={(e) => {
+                setLaunchError(null);
+                form.setValue('disclosed', e.target.checked);
+              }}
               className="mt-0.5 h-4 w-4"
             />
             <span>{t('disclosureAck')}</span>
           </label>
+
+          {isConnected && ethBalance ? (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 text-xs ${
+                insufficientBalance
+                  ? 'border-warning/50 bg-warning/15 text-warning-text'
+                  : 'border-border bg-surface-2/60 text-muted'
+              }`}
+            >
+              <span>
+                {expectedChain.name} balance:{' '}
+                <strong className="font-mono text-text">{formatEth(ethBalance.value)} ETH</strong>
+              </span>
+              {insufficientBalance ? (
+                <a
+                  href="https://faucet.giwa.io"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex items-center gap-1 font-semibold underline"
+                >
+                  <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Get test ETH from Giwa Faucet</span>
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+
+          {launchError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-md border border-danger/40 bg-danger/15 p-3 text-xs text-danger-text"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{launchError}</span>
+            </div>
+          ) : null}
         </Card>
       ) : null}
 
@@ -595,6 +693,20 @@ export function CreateWizard({ locale }: { locale: string }) {
           >
             {t('next')}
           </Button>
+        ) : !isConnected ? (
+          <Button variant="primary" size="lg" onClick={() => setWalletModalOpen(true)}>
+            <Wallet className="h-4 w-4" aria-hidden="true" />
+            <span>Connect Wallet</span>
+          </Button>
+        ) : wrongNetwork ? (
+          <Button
+            variant="danger-trade"
+            size="lg"
+            loading={switching}
+            onClick={switchToVerifiedChain}
+          >
+            <span>Switch to {expectedChain.name}</span>
+          </Button>
         ) : (
           <Button variant="primary" size="lg" loading={submitting} onClick={onLaunch}>
             <Rocket className="h-4 w-4" aria-hidden="true" />
@@ -602,6 +714,8 @@ export function CreateWizard({ locale }: { locale: string }) {
           </Button>
         )}
       </div>
+
+      <WalletConnectModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
     </div>
   );
 }

@@ -50,6 +50,7 @@ export const wagmiConfig = createConfig({
   chains:
     EXPECTED_CHAIN_ID === giwaSepolia.id ? [giwaSepolia, localAnvil] : [localAnvil, giwaSepolia],
   connectors,
+  multiInjectedProviderDiscovery: true,
   transports: {
     [localAnvil.id]: http(localAnvil.rpcUrls.default.http[0]),
     [giwaSepolia.id]: http(giwaSepolia.rpcUrls.default.http[0]),

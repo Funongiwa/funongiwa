@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Rocket, Wallet } from 'lucide-react';
 import { parseEther } from 'viem';
-import { useAccount, useConnect, usePublicClient, useWriteContract } from 'wagmi';
+import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
 import { PARAMS } from '@funongiwa/config';
 import { feeSplitterAbi, floorVaultAbi } from '@funongiwa/sdk/abi';
 import { decodeContractError } from '@funongiwa/sdk/errors';
@@ -26,12 +26,12 @@ import {
 import { getCreatorDashboard, getTokenDetail } from '../../lib/api.js';
 import { getActiveDeployment } from '../../lib/chain.js';
 import { useToast } from '../../components/Providers.js';
+import { WalletConnectModal } from '../../components/WalletConnectModal.js';
 
 export function CreatorView({ locale }: { locale: string }) {
   const t = useTranslations('creator');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
   const { address } = useAccount();
-  const { connect, connectors } = useConnect();
   const publicClient = usePublicClient();
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
@@ -50,11 +50,7 @@ export function CreatorView({ locale }: { locale: string }) {
   });
 
   const openConnect = () => {
-    if (connectors.length > 1) {
-      setWalletModalOpen(true);
-    } else if (connectors[0]) {
-      connect({ connector: connectors[0] });
-    }
+    setWalletModalOpen(true);
   };
 
   const handleClaimCreator = async (tokenAddress: string) => {
@@ -297,27 +293,11 @@ export function CreatorView({ locale }: { locale: string }) {
         </div>
       </ModalSheet>
 
-      <ModalSheet
+      <WalletConnectModal
         open={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
         title={t('connectBtn')}
-      >
-        <div className="flex flex-col gap-2">
-          {connectors.map((c) => (
-            <Button
-              key={c.uid}
-              variant="secondary"
-              size="lg"
-              onClick={() => {
-                connect({ connector: c });
-                setWalletModalOpen(false);
-              }}
-            >
-              {c.name}
-            </Button>
-          ))}
-        </div>
-      </ModalSheet>
+      />
     </div>
   );
 }
