@@ -385,11 +385,27 @@ export class MemoryApiRepository implements ApiRepository {
 export class PostgresApiRepository implements ApiRepository {
   private pool: PgQueryExecutor;
 
-  constructor(databaseUrlOrExecutor: string | PgQueryExecutor) {
+  constructor(databaseUrlOrExecutor: string | PgQueryExecutor, ponderSchema = 'public') {
+    if (typeof databaseUrlOrExecutor !== 'string') {
+      this.pool = databaseUrlOrExecutor;
+      return;
+    }
+    const safeSchema = /^[a-z_][a-z0-9_]*$/.test(ponderSchema) ? ponderSchema : 'public';
+    const rawPool = new pg.Pool({ connectionString: databaseUrlOrExecutor });
     this.pool =
-      typeof databaseUrlOrExecutor === 'string'
-        ? new pg.Pool({ connectionString: databaseUrlOrExecutor })
-        : databaseUrlOrExecutor;
+      safeSchema === 'public'
+        ? rawPool
+        : {
+            async query(sql: string, params?: unknown[]) {
+              const client = await rawPool.connect();
+              try {
+                await client.query(`SET search_path TO "${safeSchema}", public`);
+                return await client.query(sql, params);
+              } finally {
+                client.release();
+              }
+            },
+          };
   }
 
   async listTokens(params: {

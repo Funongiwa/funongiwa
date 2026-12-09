@@ -12,6 +12,7 @@ import { RealtimeHub } from './ws.js';
 const port = Number(process.env['PORT'] ?? '4000');
 const chainId = Number(process.env['CHAIN_ID'] ?? '31337');
 const databaseUrl = process.env['DATABASE_URL'];
+const ponderSchema = process.env['PONDER_SCHEMA'] ?? 'public';
 const redisUrl = process.env['REDIS_URL'];
 const adminAuthSecret = process.env['ADMIN_AUTH_SECRET'] ?? 'dev-admin-secret';
 const adminAllowlist = (process.env['ADMIN_ALLOWLIST_ADDRESSES'] ?? '')
@@ -23,7 +24,7 @@ const memRepo = new MemoryApiRepository();
 if (!databaseUrl && process.env['API_SEED_DEMO'] === 'true') {
   seedDemoTokens(memRepo);
 }
-const repo = databaseUrl ? new PostgresApiRepository(databaseUrl) : memRepo;
+const repo = databaseUrl ? new PostgresApiRepository(databaseUrl, ponderSchema) : memRepo;
 const cache = redisUrl ? new RedisCache(redisUrl) : new MemoryCache();
 const pinner = new HttpIpfsPinner(process.env['IPFS_API_URL'], process.env['IPFS_API_KEY']);
 
