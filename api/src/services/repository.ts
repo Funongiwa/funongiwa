@@ -224,7 +224,16 @@ export class MemoryApiRepository implements ApiRepository {
   }
 
   async getTokenActivity(address: string, limit: number): Promise<ActivityItem[]> {
-    return (this.activityMap.get(address.toLowerCase()) ?? []).slice(0, limit);
+    const key = address.toLowerCase();
+    const holders = this.holdersMap.get(key) ?? [];
+    const shareByHolder = new Map(holders.map((h) => [h.address.toLowerCase(), h.shareBps]));
+    return (this.activityMap.get(key) ?? []).slice(0, limit).map((item) => {
+      if (!item.actor || item.actorHoldingBps !== undefined) return item;
+      return {
+        ...item,
+        actorHoldingBps: shareByHolder.get(item.actor.toLowerCase()) ?? 0,
+      };
+    });
   }
 
   async getTokenTrust(address: string): Promise<TrustBreakdown | null> {
@@ -739,7 +748,10 @@ export class PostgresApiRepository implements ApiRepository {
 
   async getTokenActivity(address: string, limit: number): Promise<ActivityItem[]> {
     const res = await this.pool.query(
-      `SELECT * FROM (
+      `SELECT merged.*,
+              COALESCE(bal.balance, 0)::text AS actor_balance,
+              t.total_supply::text AS total_supply
+       FROM (
          SELECT id,
                 CASE WHEN is_buy THEN 'buy' ELSE 'sell' END AS kind,
                 tx_hash, token, trader AS actor,
@@ -777,7 +789,12 @@ export class PostgresApiRepository implements ApiRepository {
                 timestamp
          FROM health_events WHERE LOWER(token) = LOWER($1)
        ) merged
-       ORDER BY timestamp DESC, id DESC
+       LEFT JOIN tokens t ON LOWER(t.address) = LOWER(merged.token)
+       LEFT JOIN balances bal
+         ON LOWER(bal.token) = LOWER(merged.token)
+        AND merged.actor IS NOT NULL
+        AND LOWER(bal.holder) = LOWER(merged.actor)
+       ORDER BY merged.timestamp DESC, merged.id DESC
        LIMIT $2`,
       [address, limit],
     );
@@ -808,7 +825,10 @@ export class PostgresApiRepository implements ApiRepository {
         [account],
       ),
       this.pool.query(
-        `SELECT * FROM (
+        `SELECT acct_activity.*,
+                COALESCE(bal.balance, 0)::text AS actor_balance,
+                t.total_supply::text AS total_supply
+         FROM (
            SELECT id,
                   CASE WHEN is_buy THEN 'buy' ELSE 'sell' END AS kind,
                   tx_hash, token, trader AS actor,
@@ -826,7 +846,12 @@ export class PostgresApiRepository implements ApiRepository {
                   timestamp
            FROM redemptions WHERE LOWER(holder) = LOWER($1)
          ) acct_activity
-         ORDER BY timestamp DESC, id DESC
+         LEFT JOIN tokens t ON LOWER(t.address) = LOWER(acct_activity.token)
+         LEFT JOIN balances bal
+           ON LOWER(bal.token) = LOWER(acct_activity.token)
+          AND acct_activity.actor IS NOT NULL
+          AND LOWER(bal.holder) = LOWER(acct_activity.actor)
+         ORDER BY acct_activity.timestamp DESC, acct_activity.id DESC
          LIMIT 30`,
         [account],
       ),
@@ -1203,14 +1228,27 @@ export class PostgresApiRepository implements ApiRepository {
 function mapActivityRow(r: Record<string, unknown>): ActivityItem {
   const fromIdx = r['from_state'] != null ? Number(r['from_state']) : undefined;
   const toIdx = r['to_state'] != null ? Number(r['to_state']) : undefined;
+  const actor = r['actor'] ? String(r['actor']) : null;
+  let actorHoldingBps: number | undefined;
+  if (actor && r['total_supply'] != null) {
+    const supply = BigInt(String(r['total_supply']));
+    const bal = BigInt(String(r['actor_balance'] ?? '0'));
+    if (supply <= 0n || bal <= 0n) {
+      actorHoldingBps = 0;
+    } else {
+      const bps = Number((bal * 10000n) / supply);
+      actorHoldingBps = bps === 0 ? 0.5 : Math.min(10000, bps);
+    }
+  }
   return {
     id: String(r['id']),
     type: String(r['kind']) as ActivityType,
     txHash: String(r['tx_hash']),
     token: String(r['token']),
-    actor: r['actor'] ? String(r['actor']) : null,
+    actor,
     ethAmount: r['eth_amount'] ? String(r['eth_amount']) : null,
     tokenAmount: r['token_amount'] ? String(r['token_amount']) : null,
+    ...(actorHoldingBps !== undefined ? { actorHoldingBps } : {}),
     ...(fromIdx !== undefined ? { fromState: HEALTH_STATE_BY_ENUM[fromIdx] } : {}),
     ...(toIdx !== undefined ? { toState: HEALTH_STATE_BY_ENUM[toIdx] } : {}),
     timestamp: Number(r['timestamp']),

@@ -8,12 +8,25 @@ import {
   Vault,
 } from 'lucide-react';
 import type { ActivityItem } from '@funongiwa/sdk/types';
-import { formatEth, formatRelativeTime, formatTokenCompact, shortAddress } from '../format.js';
+import {
+  formatBpsPercent,
+  formatEth,
+  formatRelativeTime,
+  formatTokenCompact,
+  shortAddress,
+} from '../format.js';
 
 export interface ActivityFeedProps {
   items: readonly ActivityItem[];
   explorerBaseUrl: string;
   locale?: 'en' | 'ko';
+}
+
+function formatHoldingShare(bps: number): string {
+  if (bps <= 0) return '0%';
+  if (bps < 1) return '<0.01%';
+  if (bps < 100) return formatBpsPercent(bps, 2);
+  return formatBpsPercent(bps, 1);
 }
 
 function ActivityBadge({ type }: { type: ActivityItem['type'] }) {
@@ -84,7 +97,23 @@ export function ActivityFeed({ items, explorerBaseUrl, locale = 'en' }: Activity
                 {item.tokenAmount ? `${formatTokenCompact(item.tokenAmount)} tokens` : ''}
               </p>
               {item.actor ? (
-                <p className="font-mono text-[11px] text-muted">{shortAddress(item.actor)}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted">
+                  <span>{shortAddress(item.actor)}</span>
+                  {item.actorHoldingBps != null ? (
+                    <span
+                      className="inline-flex items-center rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-text"
+                      title={
+                        locale === 'ko'
+                          ? `현재 총공급량 대비 보유 비율: ${formatHoldingShare(item.actorHoldingBps)}`
+                          : `Currently holds ${formatHoldingShare(item.actorHoldingBps)} of total supply`
+                      }
+                    >
+                      {locale === 'ko'
+                        ? `보유 ${formatHoldingShare(item.actorHoldingBps)}`
+                        : `Holds ${formatHoldingShare(item.actorHoldingBps)}`}
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </div>

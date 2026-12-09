@@ -210,6 +210,7 @@ export interface ActivityItem {
   actor: string | null;
   ethAmount: string | null;
   tokenAmount: string | null;
+  actorHoldingBps?: number | null;
   fromState?: HealthState;
   toState?: HealthState;
   timestamp: number;

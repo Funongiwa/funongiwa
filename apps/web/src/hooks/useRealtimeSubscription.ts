@@ -44,10 +44,13 @@ export function useRealtimeSubscription(
           if (msg.id) lastEventId = msg.id;
           onMessageRef.current?.(msg as WsMessage);
           if (msg.channel.startsWith('trades:') || msg.channel.startsWith('token:')) {
-            const addr = msg.channel.split(':')[1];
+            const addr = msg.channel.split(':')[1]?.toLowerCase();
             if (addr) {
-              void queryClient.invalidateQueries({ queryKey: ['token', addr] });
-              void queryClient.invalidateQueries({ queryKey: ['activity', addr] });
+              void queryClient.invalidateQueries({
+                predicate: (q) =>
+                  ['token', 'activity', 'holders', 'candles'].includes(String(q.queryKey[0])) &&
+                  String(q.queryKey[1] ?? '').toLowerCase() === addr,
+              });
             }
           }
           if (msg.channel === 'feed:new' || msg.channel === 'feed:graduated') {

@@ -62,6 +62,20 @@ describe('PostgresApiRepository full SQL queries', () => {
         return {
           rows: [
             {
+              id: '0x0-0',
+              kind: 'buy',
+              tx_hash: '0x0',
+              token: TOKEN,
+              actor: HOLDER,
+              eth_amount: '100000000000000000',
+              token_amount: '333300000000000000000000000',
+              actor_balance: '333300000000000000000000000',
+              total_supply: PARAMS.REF_SUPPLY.toString(),
+              from_state: null,
+              to_state: null,
+              timestamp: 1_700_030_000,
+            },
+            {
               id: '0x1-0',
               kind: 'buyback',
               tx_hash: '0x1',
@@ -69,6 +83,8 @@ describe('PostgresApiRepository full SQL queries', () => {
               actor: null,
               eth_amount: '10000000000000000',
               token_amount: '400000000000000000000000',
+              actor_balance: '0',
+              total_supply: PARAMS.REF_SUPPLY.toString(),
               from_state: null,
               to_state: null,
               timestamp: 1_700_020_000,
@@ -81,6 +97,8 @@ describe('PostgresApiRepository full SQL queries', () => {
               actor: null,
               eth_amount: null,
               token_amount: null,
+              actor_balance: '0',
+              total_supply: PARAMS.REF_SUPPLY.toString(),
               from_state: 0,
               to_state: 1,
               timestamp: 1_700_010_000,
@@ -91,11 +109,14 @@ describe('PostgresApiRepository full SQL queries', () => {
     };
     const repo = new PostgresApiRepository(db);
     const items = await repo.getTokenActivity(TOKEN, 20);
-    expect(items).toHaveLength(2);
-    expect(items[0]?.type).toBe('buyback');
-    expect(items[1]?.type).toBe('graduation');
-    expect(items[1]?.fromState).toBe('PreBond');
-    expect(items[1]?.toState).toBe('Healthy');
+    expect(items).toHaveLength(3);
+    expect(items[0]?.type).toBe('buy');
+    expect(items[0]?.actorHoldingBps).toBe(3333);
+    expect(items[1]?.type).toBe('buyback');
+    expect(items[1]?.actorHoldingBps).toBeUndefined();
+    expect(items[2]?.type).toBe('graduation');
+    expect(items[2]?.fromState).toBe('PreBond');
+    expect(items[2]?.toState).toBe('Healthy');
   });
 
   it('computes portfolio value, redeemable floor value, and health alerts', async () => {

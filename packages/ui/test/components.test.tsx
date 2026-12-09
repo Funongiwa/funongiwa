@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import {
+  ActivityFeed,
   AmountInput,
   BondingProgress,
   Button,
@@ -118,5 +119,51 @@ describe('@funongiwa/ui formatters and Section 12 components', () => {
     expect(screen.getByText('Floor (Vault redeem)')).toBeInTheDocument();
     expect(screen.getByText('Reserve-backed exit value')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Wrong network connected' })).toBeInTheDocument();
+  });
+
+  it('renders actor holding percentage badges on ActivityFeed rows', () => {
+    render(
+      <ActivityFeed
+        explorerBaseUrl="https://sepolia-explorer.giwa.io"
+        items={[
+          {
+            id: 'tx-1',
+            type: 'buy',
+            txHash: '0xabc',
+            token: '0x1111111111111111111111111111111111111111',
+            actor: '0x60e0d446c141593e4cdaab7efe130a080922226d',
+            ethAmount: '1000000000000000',
+            tokenAmount: '333396674584323040380047505',
+            actorHoldingBps: 3333,
+            timestamp: Math.floor(Date.now() / 1000) - 60,
+          },
+          {
+            id: 'tx-2',
+            type: 'sell',
+            txHash: '0xdef',
+            token: '0x1111111111111111111111111111111111111111',
+            actor: '0x2222222222222222222222222222222222222222',
+            ethAmount: '100000000000000',
+            tokenAmount: '10000000000000000000000',
+            actorHoldingBps: 0,
+            timestamp: Math.floor(Date.now() / 1000) - 120,
+          },
+          {
+            id: 'tx-3',
+            type: 'buy',
+            txHash: '0xghi',
+            token: '0x1111111111111111111111111111111111111111',
+            actor: '0x3333333333333333333333333333333333333333',
+            ethAmount: '10000000000000',
+            tokenAmount: '5000000000000000000000',
+            actorHoldingBps: 0.5,
+            timestamp: Math.floor(Date.now() / 1000) - 180,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Holds 33.3%')).toBeInTheDocument();
+    expect(screen.getByText('Holds 0%')).toBeInTheDocument();
+    expect(screen.getByText('Holds <0.01%')).toBeInTheDocument();
   });
 });

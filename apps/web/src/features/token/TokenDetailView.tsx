@@ -419,6 +419,8 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
       setAmount('');
       void queryClient.invalidateQueries({ queryKey: ['token', address] });
       void queryClient.invalidateQueries({ queryKey: ['activity', address] });
+      void queryClient.invalidateQueries({ queryKey: ['holders', address] });
+      void queryClient.invalidateQueries({ queryKey: ['candles', address] });
     } catch (err) {
       console.error('[FunOnGiwa executeTrade]', err);
       const decoded = decodeContractError(err, [
