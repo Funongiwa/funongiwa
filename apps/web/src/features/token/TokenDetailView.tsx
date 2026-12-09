@@ -65,6 +65,7 @@ import {
   getTokenHolders,
 } from '../../lib/api.js';
 import { EXPECTED_CHAIN_ID, getExpectedChain } from '../../lib/chain.js';
+import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
 import { useTradeStore } from '../../store/tradeStore.js';
 import { useTradeQuote } from '../../hooks/useTradeQuote.js';
 import { useRealtimeSubscription } from '../../hooks/useRealtimeSubscription.js';
@@ -86,7 +87,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   const { pushToast } = useToast();
 
   const { open } = useAppKit();
-  const { address: account } = useAccount();
+  const { address: account, connector } = useAccount();
   const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const { signTypedDataAsync } = useSignTypedData();
@@ -239,6 +240,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
 
     setSubmitting(true);
     try {
+      const activeAccount = await ensureAuthorizedWallet(connector, account, expectedChain);
       const minOut =
         (quote.expectedOutRaw * BigInt(PARAMS.BPS_DENOM - slippageBps)) / BigInt(PARAMS.BPS_DENOM);
 
@@ -251,16 +253,17 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             address: curveAddr,
             abi: bondingCurveAbi,
             functionName: 'buy',
-            args: [minOut, account],
+            args: [minOut, activeAccount],
             value,
-            account,
+            account: activeAccount,
           });
           txHash = await writeContractAsync({
             address: curveAddr,
             abi: bondingCurveAbi,
             functionName: 'buy',
-            args: [minOut, account],
+            args: [minOut, activeAccount],
             value,
+            account: activeAccount,
             chainId: EXPECTED_CHAIN_ID,
           });
         } else {
@@ -269,16 +272,17 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             address: poolAddr,
             abi: poolAbi,
             functionName: 'buy',
-            args: [minOut, account],
+            args: [minOut, activeAccount],
             value,
-            account,
+            account: activeAccount,
           });
           txHash = await writeContractAsync({
             address: poolAddr,
             abi: poolAbi,
             functionName: 'buy',
-            args: [minOut, account],
+            args: [minOut, activeAccount],
             value,
+            account: activeAccount,
             chainId: EXPECTED_CHAIN_ID,
           });
         }
@@ -288,14 +292,15 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
           address: vaultAddr,
           abi: floorVaultAbi,
           functionName: 'redeem',
-          args: [quote.parsedAmount, minOut, account],
-          account,
+          args: [quote.parsedAmount, minOut, activeAccount],
+          account: activeAccount,
         });
         txHash = await writeContractAsync({
           address: vaultAddr,
           abi: floorVaultAbi,
           functionName: 'redeem',
-          args: [quote.parsedAmount, minOut, account],
+          args: [quote.parsedAmount, minOut, activeAccount],
+          account: activeAccount,
           chainId: EXPECTED_CHAIN_ID,
         });
       } else {
@@ -312,7 +317,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             address: activeToken.address as `0x${string}`,
             abi: launchTokenAbi,
             functionName: 'nonces',
-            args: [account],
+            args: [activeAccount],
           });
           const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
           const signature = await signTypedDataAsync({
@@ -333,7 +338,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             },
             primaryType: 'Permit',
             message: {
-              owner: account,
+              owner: activeAccount,
               spender: target,
               value: quote.parsedAmount,
               nonce,
@@ -346,14 +351,15 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             address: target,
             abi,
             functionName: 'sellWithPermit',
-            args: [quote.parsedAmount, minOut, account, deadline, v, sig.r, sig.s],
-            account,
+            args: [quote.parsedAmount, minOut, activeAccount, deadline, v, sig.r, sig.s],
+            account: activeAccount,
           });
           txHash = await writeContractAsync({
             address: target,
             abi,
             functionName: 'sellWithPermit',
-            args: [quote.parsedAmount, minOut, account, deadline, v, sig.r, sig.s],
+            args: [quote.parsedAmount, minOut, activeAccount, deadline, v, sig.r, sig.s],
+            account: activeAccount,
             chainId: EXPECTED_CHAIN_ID,
           });
           usedPermit = true;
@@ -367,13 +373,14 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             abi: launchTokenAbi,
             functionName: 'approve',
             args: [target, quote.parsedAmount],
-            account,
+            account: activeAccount,
           });
           const approveTx = await writeContractAsync({
             address: activeToken.address as `0x${string}`,
             abi: launchTokenAbi,
             functionName: 'approve',
             args: [target, quote.parsedAmount],
+            account: activeAccount,
             chainId: EXPECTED_CHAIN_ID,
           });
           await publicClient.waitForTransactionReceipt({ hash: approveTx });
@@ -382,14 +389,15 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             address: target,
             abi,
             functionName: 'sell',
-            args: [quote.parsedAmount, minOut, account],
-            account,
+            args: [quote.parsedAmount, minOut, activeAccount],
+            account: activeAccount,
           });
           txHash = await writeContractAsync({
             address: target,
             abi,
             functionName: 'sell',
-            args: [quote.parsedAmount, minOut, account],
+            args: [quote.parsedAmount, minOut, activeAccount],
+            account: activeAccount,
             chainId: EXPECTED_CHAIN_ID,
           });
         }
@@ -447,19 +455,21 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
     if (!account || !publicClient || !tokBalRaw) return;
     setSubmitting(true);
     try {
+      const activeAccount = await ensureAuthorizedWallet(connector, account, expectedChain);
       const healthAddr = activeToken.contracts.health as `0x${string}`;
       await publicClient.simulateContract({
         address: healthAddr,
         abi: healthMonitorAbi,
         functionName: 'claim',
         args: [tokBalRaw],
-        account,
+        account: activeAccount,
       });
       const txHash = await writeContractAsync({
         address: healthAddr,
         abi: healthMonitorAbi,
         functionName: 'claim',
         args: [tokBalRaw],
+        account: activeAccount,
         chainId: EXPECTED_CHAIN_ID,
       });
       await publicClient.waitForTransactionReceipt({ hash: txHash });

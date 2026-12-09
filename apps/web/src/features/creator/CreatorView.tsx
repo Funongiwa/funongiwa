@@ -25,19 +25,21 @@ import {
   TokenAvatar,
 } from '@funongiwa/ui';
 import { getCreatorDashboard, getTokenDetail } from '../../lib/api.js';
-import { EXPECTED_CHAIN_ID, getActiveDeployment } from '../../lib/chain.js';
+import { EXPECTED_CHAIN_ID, getActiveDeployment, getExpectedChain } from '../../lib/chain.js';
+import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
 import { useToast } from '../../components/Providers.js';
 
 export function CreatorView({ locale }: { locale: string }) {
   const t = useTranslations('creator');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
   const { open } = useAppKit();
-  const { address } = useAccount();
+  const { address, connector } = useAccount();
   const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const deployment = getActiveDeployment();
+  const expectedChain = getExpectedChain();
 
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [topUpToken, setTopUpToken] = useState<{ address: string; symbol: string } | null>(null);
@@ -57,19 +59,21 @@ export function CreatorView({ locale }: { locale: string }) {
     if (!address || !publicClient || !deployment) return;
     setBusyToken(tokenAddress);
     try {
+      const activeAccount = await ensureAuthorizedWallet(connector, address, expectedChain);
       const splitterAddr = deployment.feeSplitter as `0x${string}`;
       await publicClient.simulateContract({
         address: splitterAddr,
         abi: feeSplitterAbi,
         functionName: 'claimCreator',
         args: [tokenAddress as `0x${string}`],
-        account: address,
+        account: activeAccount,
       });
       const hash = await writeContractAsync({
         address: splitterAddr,
         abi: feeSplitterAbi,
         functionName: 'claimCreator',
         args: [tokenAddress as `0x${string}`],
+        account: activeAccount,
         chainId: EXPECTED_CHAIN_ID,
       });
       pushToast({ kind: 'pending', message: t('toastClaiming') });
@@ -89,6 +93,7 @@ export function CreatorView({ locale }: { locale: string }) {
     setBusyToken(topUpToken.address);
     try {
       const detail = await getTokenDetail(topUpToken.address);
+      const activeAccount = await ensureAuthorizedWallet(connector, address, expectedChain);
       const vaultAddr = detail.contracts.vault as `0x${string}`;
       const topUpValue = parseEther(topUpEth);
       await publicClient.simulateContract({
@@ -96,13 +101,14 @@ export function CreatorView({ locale }: { locale: string }) {
         abi: floorVaultAbi,
         functionName: 'topUp',
         value: topUpValue,
-        account: address,
+        account: activeAccount,
       });
       const hash = await writeContractAsync({
         address: vaultAddr,
         abi: floorVaultAbi,
         functionName: 'topUp',
         value: topUpValue,
+        account: activeAccount,
         chainId: EXPECTED_CHAIN_ID,
       });
       pushToast({ kind: 'pending', message: t('toastToppingUp', { symbol: topUpToken.symbol }) });

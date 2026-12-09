@@ -26,12 +26,13 @@ import {
 } from '@funongiwa/ui';
 import { getPortfolio, getTokenDetail, subscribeNotifications } from '../../lib/api.js';
 import { EXPECTED_CHAIN_ID, getExpectedChain } from '../../lib/chain.js';
+import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
 import { useToast } from '../../components/Providers.js';
 
 export function PortfolioView({ locale }: { locale: string }) {
   const t = useTranslations('portfolio');
   const { open } = useAppKit();
-  const { address } = useAccount();
+  const { address, connector } = useAccount();
   const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
@@ -62,6 +63,7 @@ export function PortfolioView({ locale }: { locale: string }) {
     setClaimingAll(true);
     let claimedCount = 0;
     try {
+      const activeAccount = await ensureAuthorizedWallet(connector, address, getExpectedChain());
       for (const h of data.holdings) {
         if (BigInt(h.claimableRewardsWei) === 0n) continue;
         const detail = await getTokenDetail(h.token.address);
@@ -70,12 +72,13 @@ export function PortfolioView({ locale }: { locale: string }) {
           address: rewardsAddr,
           abi: holderRewardsAbi,
           functionName: 'claim',
-          account: address,
+          account: activeAccount,
         });
         const hash = await writeContractAsync({
           address: rewardsAddr,
           abi: holderRewardsAbi,
           functionName: 'claim',
+          account: activeAccount,
           chainId: EXPECTED_CHAIN_ID,
         });
         await publicClient.waitForTransactionReceipt({ hash });

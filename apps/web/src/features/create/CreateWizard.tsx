@@ -44,6 +44,7 @@ import {
 } from '@funongiwa/ui';
 import { uploadMetadata } from '../../lib/api.js';
 import { EXPECTED_CHAIN_ID, getActiveDeployment } from '../../lib/chain.js';
+import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
 import { useVerifiedNetwork } from '../../hooks/useVerifiedNetwork.js';
 import { useToast } from '../../components/Providers.js';
 
@@ -110,12 +111,13 @@ export function CreateWizard({ locale }: { locale: string }) {
   const t = useTranslations('create');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
   const { open } = useAppKit();
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, connector } = useAccount();
   const { data: ethBalance } = useBalance({ address, chainId: EXPECTED_CHAIN_ID });
   const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
-  const { wrongNetwork, switching, switchToVerifiedChain, expectedChain } = useVerifiedNetwork();
+  const { wrongNetwork, switching, switchToVerifiedChain, disconnectWallet, expectedChain } =
+    useVerifiedNetwork();
   const { pushToast } = useToast();
   const deployment = getActiveDeployment();
 
@@ -133,6 +135,7 @@ export function CreateWizard({ locale }: { locale: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [launchedAddr, setLaunchedAddr] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [needsReconnect, setNeedsReconnect] = useState(false);
 
   const form = useForm<CreateFormValues>({
     resolver: zodResolver(CreateSchema),
@@ -179,6 +182,7 @@ export function CreateWizard({ locale }: { locale: string }) {
 
   const onLaunch = async () => {
     setLaunchError(null);
+    setNeedsReconnect(false);
     if (!address || !isConnected) {
       void open({ view: 'Connect' });
       return;
@@ -226,6 +230,8 @@ export function CreateWizard({ locale }: { locale: string }) {
         metadataHash = pinned.metadataHash;
       }
 
+      const activeAccount = await ensureAuthorizedWallet(connector, address, expectedChain);
+
       const launchArgs = [
         {
           name: values.name.trim(),
@@ -242,7 +248,7 @@ export function CreateWizard({ locale }: { locale: string }) {
         functionName: 'createLaunch',
         args: launchArgs,
         value: totalCostWei,
-        account: address,
+        account: activeAccount,
       });
 
       const txHash = await writeContractAsync({
@@ -251,6 +257,7 @@ export function CreateWizard({ locale }: { locale: string }) {
         functionName: 'createLaunch',
         args: launchArgs,
         value: totalCostWei,
+        account: activeAccount,
         chainId: EXPECTED_CHAIN_ID,
       });
       pushToast({ kind: 'pending', message: t('toastLaunching') });
@@ -280,19 +287,25 @@ export function CreateWizard({ locale }: { locale: string }) {
       console.error('[FunOnGiwa createLaunch]', err);
       const decoded = decodeContractError(err, [launchFactoryAbi]);
       const raw = extractErrorDetails(err);
+      const isUnauthorized = /not been authorized|unauthorized|4100/i.test(raw);
+      if (isUnauthorized) {
+        setNeedsReconnect(true);
+      }
       const friendly =
         (decoded.errorName
           ? (FACTORY_ERROR_MESSAGES[decoded.errorName] ?? decoded.errorName)
           : null) ??
-        (/insufficient funds/i.test(raw)
-          ? `Insufficient ETH on ${expectedChain.name}. You need at least ${formatEth(totalCostWei)} ETH + gas.`
-          : /User rejected|User denied|rejected the request|4001/i.test(raw)
-            ? 'Transaction was rejected in your wallet.'
-            : /chain.*mismatch|does not match the target chain|switch/i.test(raw)
-              ? `Please switch your wallet to ${expectedChain.name} (Chain ID ${expectedChain.id}).`
-              : raw
-                ? raw.slice(0, 220)
-                : t('toastFailed'));
+        (isUnauthorized
+          ? `Your wallet session needs to be re-authorized for ${expectedChain.name}. Click Reconnect Wallet below and approve the account connection.`
+          : /insufficient funds/i.test(raw)
+            ? `Insufficient ETH on ${expectedChain.name}. You need at least ${formatEth(totalCostWei)} ETH + gas.`
+            : /User rejected|User denied|rejected the request|4001/i.test(raw)
+              ? 'Transaction was rejected in your wallet.'
+              : /chain.*mismatch|does not match the target chain|switch/i.test(raw)
+                ? `Please switch your wallet to ${expectedChain.name} (Chain ID ${expectedChain.id}).`
+                : raw
+                  ? raw.slice(0, 220)
+                  : t('toastFailed'));
       setLaunchError(friendly);
       pushToast({ kind: 'error', message: friendly });
     } finally {
@@ -737,10 +750,26 @@ export function CreateWizard({ locale }: { locale: string }) {
           {launchError ? (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-md border border-danger/40 bg-danger/15 p-3 text-xs text-danger-text"
+              className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-danger/40 bg-danger/15 p-3 text-xs text-danger-text"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{launchError}</span>
+              <div className="flex min-w-0 flex-1 items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{launchError}</span>
+              </div>
+              {needsReconnect ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setLaunchError(null);
+                    setNeedsReconnect(false);
+                    disconnectWallet();
+                    void open({ view: 'Connect' });
+                  }}
+                >
+                  Reconnect Wallet
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </Card>
