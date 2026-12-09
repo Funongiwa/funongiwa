@@ -23,6 +23,8 @@
   },
   "scripts": {
     "gen:params": "tsx scripts/gen-params.ts",
+    "params:testnet": "tsx scripts/set-params-profile.ts testnet",
+    "params:prod": "tsx scripts/set-params-profile.ts prod",
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

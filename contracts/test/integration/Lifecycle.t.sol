@@ -33,7 +33,8 @@ contract LifecycleIntegrationTest is TestBase {
         assertEq(uint8(health.state()), uint8(IHealthMonitor.State.Watch));
 
         // Top-up >= 25% of vault recovers Watch -> Healthy immediately
-        uint256 topUpAmt = (vault.totalEth() * Params.TOPUP_RECOVER_BPS) / Params.BPS_DENOM;
+        uint256 topUpAmt = ((vault.totalEth() * Params.TOPUP_RECOVER_BPS) + Params.BPS_DENOM - 1)
+            / Params.BPS_DENOM;
         vm.deal(creator, topUpAmt + 1 ether);
         vm.prank(creator);
         vault.topUp{value: topUpAmt}();
@@ -104,12 +105,13 @@ contract LifecycleIntegrationTest is TestBase {
         vm.deal(alice, 2 ether);
         vm.deal(bob, 2 ether);
 
+        uint256 unit = Params.GRAD_RAISE / 60;
         vm.warp(block.timestamp + Params.EARLY_CAP_WINDOW + 1);
         vm.prank(alice);
-        uint256 aliceTokens = curve.buy{value: 0.1 ether}(1, alice);
+        uint256 aliceTokens = curve.buy{value: unit}(1, alice);
         vm.roll(block.number + 1);
         vm.prank(bob);
-        uint256 bobTokens = curve.buy{value: 0.1 ether}(1, bob);
+        uint256 bobTokens = curve.buy{value: unit}(1, bob);
 
         // Cannot expire before 14 days
         vm.expectRevert(Errors.NotExpired.selector);
@@ -167,14 +169,15 @@ contract LifecycleIntegrationTest is TestBase {
         assertEq(uint8(health.state()), uint8(IHealthMonitor.State.Watch));
 
         // Simulate 3 consecutive healthy days with >= 3 distinct traders/day and >= 1% TVL volume/day
+        uint256 unit = Params.GRAD_RAISE / 60;
         for (uint256 day = 0; day < 3; ++day) {
             vm.warp(((block.timestamp / 1 days) + 1) * 1 days + 2 hours);
             for (uint256 t = 0; t < 25; ++t) {
                 address trader =
                     makeAddr(string.concat("recT", vm.toString(day), "_", vm.toString(t)));
-                vm.deal(trader, 0.2 ether);
+                vm.deal(trader, unit * 2);
                 vm.prank(trader);
-                pool.buy{value: 0.05 ether}(1, trader);
+                pool.buy{value: unit / 2}(1, trader);
             }
             health.poke();
         }

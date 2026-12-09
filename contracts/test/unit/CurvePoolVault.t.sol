@@ -25,22 +25,27 @@ contract CurvePoolVaultTest is TestBase {
         address alice = makeAddr("alice");
         vm.deal(alice, 5 ether);
 
-        vm.prank(alice);
-        curve.buy{value: 0.05 ether}(1, alice);
+        uint256 unit = Params.GRAD_RAISE / 60;
+        uint256 smallBuy = unit / 2;
 
-        // Excess fee = 9% of 0.05 = 0.0045 ETH + feeSplitter floor share (15%+15% of 1% = 0.00015 ETH)
-        assertGt(vault.totalEth(), vaultBefore + 0.0045 ether);
+        vm.prank(alice);
+        curve.buy{value: smallBuy}(1, alice);
+
+        // Excess fee = 9% of smallBuy + feeSplitter floor share
+        uint256 excessFee =
+            (smallBuy * (Params.EARLY_FEE_START_BPS - Params.FEE_BPS)) / Params.BPS_DENOM;
+        assertGt(vault.totalEth(), vaultBefore + excessFee);
 
         // Second buy in same block reverts with OneBuyPerBlock
         vm.prank(alice);
         vm.expectRevert(Errors.OneBuyPerBlock.selector);
-        curve.buy{value: 0.01 ether}(1, alice);
+        curve.buy{value: unit / 10}(1, alice);
 
-        // Next block: buying more than 2% early wallet cap reverts
+        // Next block: buying more than early wallet cap reverts
         vm.roll(block.number + 1);
         vm.prank(alice);
         vm.expectRevert(Errors.WalletCapExceeded.selector);
-        curve.buy{value: 1 ether}(1, alice);
+        curve.buy{value: Params.GRAD_RAISE}(1, alice);
 
         // After EARLY_DURATION (300s): fee is 100 bps
         vm.warp(block.timestamp + Params.EARLY_DURATION);
@@ -58,7 +63,7 @@ contract CurvePoolVaultTest is TestBase {
 
         vm.warp(block.timestamp + Params.EARLY_DURATION + 1);
         vm.prank(trader);
-        uint256 bought = curve.buy{value: 0.04 ether}(1, trader);
+        uint256 bought = curve.buy{value: (Params.GRAD_RAISE * 4) / 600}(1, trader);
         assertEq(tok.balanceOf(trader), bought);
 
         uint256 half = bought / 2;
@@ -85,9 +90,9 @@ contract CurvePoolVaultTest is TestBase {
         address bob = vm.addr(pk);
         vm.deal(bob, 10 ether);
 
-        // Buy from pool sets lastAcquired -> triggers 1h REDEEM_HOLD
+        // Buy from pool sets lastAcquired -> triggers REDEEM_HOLD
         vm.prank(bob);
-        uint256 bought = pool.buy{value: 0.5 ether}(1, bob);
+        uint256 bought = pool.buy{value: Params.GRAD_RAISE / 12}(1, bob);
         assertGt(bought, 0);
         assertEq(tok.lastAcquired(bob), uint64(block.timestamp));
 
@@ -120,7 +125,7 @@ contract CurvePoolVaultTest is TestBase {
         address whale = makeAddr("whale");
         vm.deal(whale, 50 ether);
         vm.prank(whale);
-        uint256 whaleTokens = pool.buy{value: 10 ether}(1, whale);
+        uint256 whaleTokens = pool.buy{value: (Params.GRAD_RAISE * 5) / 3}(1, whale);
         vm.warp(block.timestamp + Params.REDEEM_HOLD + 1);
 
         vm.prank(whale);
@@ -160,7 +165,7 @@ contract CurvePoolVaultTest is TestBase {
         address trader = makeAddr("poolTrader");
         vm.deal(trader, 20 ether);
         vm.prank(trader);
-        IPool(l.pool).buy{value: 5 ether}(1, trader);
+        IPool(l.pool).buy{value: (Params.GRAD_RAISE * 5) / 6}(1, trader);
 
         // Holder claims accrued rewards
         uint256 pend = IHolderRewards(l.rewards).pending(firstBuyer);

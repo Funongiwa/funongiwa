@@ -132,6 +132,15 @@ export async function subscribeNotifications(payload: {
   return (await res.json()) as { ok: boolean };
 }
 
+const DEMO_UNIT = PARAMS.GRAD_RAISE / 60n; // 0.1 ETH on prod, 0.0001 ETH on testnet
+const TILE_POOL_ETH = DEMO_UNIT * 42n;
+const TILE_POOL_TOK = 130_000_000n * PARAMS.WAD;
+const TILE_VAULT_ETH = PARAMS.SEED_TIER_DEEP + (DEMO_UNIT * 265n) / 10n;
+const TILE_PRICE = (TILE_POOL_ETH * PARAMS.WAD) / TILE_POOL_TOK;
+const TILE_FLOOR = floorPriceWei(TILE_VAULT_ETH, PARAMS.CURVE_TOKENS);
+const TILE_FLOOR_RATIO_BPS =
+  TILE_PRICE > 0n ? Number((TILE_FLOOR * BigInt(PARAMS.BPS_DENOM)) / TILE_PRICE) : 0;
+
 const CLDN_SOLD = 520_000_000n * PARAMS.WAD;
 const CLDN_ETH_RES = ceilDiv(PARAMS.K, PARAMS.Y0 - CLDN_SOLD) - PARAMS.X0;
 const CLDN_PRICE = curveSpotPriceWei(CLDN_ETH_RES, CLDN_SOLD);
@@ -160,17 +169,17 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
     tokensSold: PARAMS.CURVE_TOKENS.toString(),
     ethReserve: '0',
     bondingProgressBps: 10000,
-    poolEth: '4200000000000000000',
-    poolToken: '130000000000000000000000000',
-    vaultEth: '4650000000000000000',
-    floorPriceWei: '5812500000',
-    floorRatioBps: 1800,
-    lastPriceWei: '32307692307',
+    poolEth: TILE_POOL_ETH.toString(),
+    poolToken: TILE_POOL_TOK.toString(),
+    vaultEth: TILE_VAULT_ETH.toString(),
+    floorPriceWei: TILE_FLOOR.toString(),
+    floorRatioBps: TILE_FLOOR_RATIO_BPS,
+    lastPriceWei: TILE_PRICE.toString(),
     priceChange24hBps: 420,
-    fdvWei: '31338461537790000000',
+    fdvWei: ((TILE_PRICE * 970_000_000n * PARAMS.WAD) / PARAMS.WAD).toString(),
     lastTradeAt: 1_764_900_000,
     holderCount: 184,
-    volume24h: '8200000000000000000',
+    volume24h: (DEMO_UNIT * 82n).toString(),
     trades24h: 216,
     retentionBps: 7600,
     trustScore: 86,
@@ -212,16 +221,19 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
       state: 'Healthy',
       sinceTs: 1_764_020_000,
       daysToNextState: null,
-      avgVol7Wei: '1900000000000000000',
+      avgVol7Wei: (DEMO_UNIT * 19n).toString(),
       avgTraders7: 28,
-      tvlWei: '8850000000000000000',
+      tvlWei: (TILE_POOL_ETH + TILE_VAULT_ETH).toString(),
       payoutPerTokenWei: null,
     },
     floor: {
-      vaultEth: '4650000000000000000',
-      floorPriceWei: '5812500000',
-      floorRatioBps: 1800,
-      dailyCapLeftWei: '465000000000000000',
+      vaultEth: TILE_VAULT_ETH.toString(),
+      floorPriceWei: TILE_FLOOR.toString(),
+      floorRatioBps: TILE_FLOOR_RATIO_BPS,
+      dailyCapLeftWei: (
+        (TILE_VAULT_ETH * BigInt(PARAMS.REDEEM_DAILY_CAP_BPS)) /
+        BigInt(PARAMS.BPS_DENOM)
+      ).toString(),
     },
     vesting: {
       totalWei: '20000000000000000000000000',
@@ -238,8 +250,8 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
       holdingsWei: '4000000000000000000000000',
       retentionBps: 7600,
       creatorFeeShareBps: 2280,
-      accruedFeesWei: '140000000000000000',
-      claimedFeesWei: '280000000000000000',
+      accruedFeesWei: ((DEMO_UNIT * 14n) / 10n).toString(),
+      claimedFeesWei: ((DEMO_UNIT * 28n) / 10n).toString(),
     },
   },
   {
@@ -269,7 +281,7 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
     fdvWei: ((CLDN_PRICE * 950_000_000n * PARAMS.WAD) / PARAMS.WAD).toString(),
     lastTradeAt: 1_764_905_000,
     holderCount: 64,
-    volume24h: '3720000000000000000',
+    volume24h: ((DEMO_UNIT * 372n) / 10n).toString(),
     trades24h: 89,
     retentionBps: 0,
     trustScore: null,
@@ -311,14 +323,14 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
       state: 'PreBond',
       sinceTs: 1_764_850_000,
       daysToNextState: null,
-      avgVol7Wei: '3720000000000000000',
+      avgVol7Wei: ((DEMO_UNIT * 372n) / 10n).toString(),
       avgTraders7: 64,
-      tvlWei: '4220000000000000000',
+      tvlWei: (CLDN_ETH_RES + PARAMS.SEED_TIER_STANDARD).toString(),
       payoutPerTokenWei: null,
     },
     floor: {
       vaultEth: PARAMS.SEED_TIER_STANDARD.toString(),
-      floorPriceWei: '961538461',
+      floorPriceWei: CLDN_FLOOR.toString(),
       floorRatioBps: 0,
       dailyCapLeftWei: '0',
     },
@@ -337,7 +349,7 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
       holdingsWei: '0',
       retentionBps: 0,
       creatorFeeShareBps: 1500,
-      accruedFeesWei: '5500000000000000',
+      accruedFeesWei: ((DEMO_UNIT * 55n) / 1000n).toString(),
       claimedFeesWei: '0',
     },
   },
@@ -368,12 +380,12 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
     fdvWei: ((CLAY_PRICE * 960_000_000n * PARAMS.WAD) / PARAMS.WAD).toString(),
     lastTradeAt: 1_764_905_900,
     holderCount: 142,
-    volume24h: '5490000000000000000',
+    volume24h: ((DEMO_UNIT * 549n) / 10n).toString(),
     trades24h: 174,
     retentionBps: 0,
     trustScore: null,
     trustGrade: null,
-    description: 'Deep-seeded ceramic guild curve approaching its 6 ETH graduation mark.',
+    description: 'Deep-seeded ceramic guild curve approaching its graduation mark.',
     links: {},
     contracts: {
       curve: '0x2424242424242424242424242424242424242424',
@@ -410,14 +422,14 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
       state: 'PreBond',
       sinceTs: 1_764_890_000,
       daysToNextState: null,
-      avgVol7Wei: '5490000000000000000',
+      avgVol7Wei: ((DEMO_UNIT * 549n) / 10n).toString(),
       avgTraders7: 142,
-      tvlWei: '7490000000000000000',
+      tvlWei: (CLAY_ETH_RES + PARAMS.SEED_TIER_DEEP).toString(),
       payoutPerTokenWei: null,
     },
     floor: {
       vaultEth: PARAMS.SEED_TIER_DEEP.toString(),
-      floorPriceWei: '2732240437',
+      floorPriceWei: CLAY_FLOOR.toString(),
       floorRatioBps: 0,
       dailyCapLeftWei: '0',
     },
@@ -436,7 +448,7 @@ export const DEMO_TOKENS: readonly TokenDetail[] = [
       holdingsWei: '0',
       retentionBps: 0,
       creatorFeeShareBps: 1500,
-      accruedFeesWei: '21000000000000000',
+      accruedFeesWei: ((DEMO_UNIT * 21n) / 100n).toString(),
       claimedFeesWei: '0',
     },
   },

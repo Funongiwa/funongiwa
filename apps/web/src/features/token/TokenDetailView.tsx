@@ -411,6 +411,12 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
     }
   };
 
+  const buyChipAmounts = [PARAMS.MIN_SEED, PARAMS.SEED_TIER_STANDARD, PARAMS.GRAD_RAISE / 6n];
+  const buyQuickChips = buyChipAmounts.map((wei) => {
+    const val = formatEth(wei);
+    return { label: `${val} ETH`, value: val };
+  });
+
   const tradeBoxProps = {
     symbol: activeToken.symbol,
     phase: activeToken.phase,
@@ -436,6 +442,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
       earlyFee: formatBpsPercent(PARAMS.EARLY_FEE_START_BPS, 0),
       minutes: PARAMS.EARLY_DURATION / 60,
     }),
+    buyQuickChips,
     submitting,
     disabledReason:
       activeToken.healthState === 'WindDown' || activeToken.healthState === 'Closed'

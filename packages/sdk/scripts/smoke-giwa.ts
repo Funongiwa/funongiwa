@@ -14,7 +14,6 @@ import {
   formatEther,
   http,
   keccak256,
-  parseEther,
   toBytes,
   type Address,
   type Hex,
@@ -45,8 +44,8 @@ async function main() {
   const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
   const walletClient = createWalletClient({ account, chain, transport: http(rpcUrl) });
 
-  const createValue = PARAMS.CREATION_FEE + PARAMS.MIN_SEED; // 0.102 ETH
-  const buyValue = parseEther('0.005');
+  const createValue = PARAMS.CREATION_FEE + PARAMS.MIN_SEED;
+  const buyValue = PARAMS.MIN_SEED / 2n;
   const balance = await publicClient.getBalance({ address: account.address });
   if (balance < createValue + buyValue) {
     throw new Error(

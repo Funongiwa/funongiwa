@@ -41,7 +41,7 @@ export function CreatorView({ locale }: { locale: string }) {
 
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [topUpToken, setTopUpToken] = useState<{ address: string; symbol: string } | null>(null);
-  const [topUpEth, setTopUpEth] = useState('0.5');
+  const [topUpEth, setTopUpEth] = useState(() => formatEth(PARAMS.SEED_TIER_STANDARD));
 
   const { data } = useQuery({
     queryKey: ['creator-dashboard', address],
@@ -276,9 +276,18 @@ export function CreatorView({ locale }: { locale: string }) {
             onChange={setTopUpEth}
             unit="ETH"
             quickChips={[
-              { label: '0.25 ETH', value: '0.25' },
-              { label: '0.5 ETH', value: '0.5' },
-              { label: '1 ETH', value: '1' },
+              {
+                label: `${formatEth(PARAMS.MIN_SEED)} ETH`,
+                value: formatEth(PARAMS.MIN_SEED),
+              },
+              {
+                label: `${formatEth(PARAMS.SEED_TIER_STANDARD)} ETH`,
+                value: formatEth(PARAMS.SEED_TIER_STANDARD),
+              },
+              {
+                label: `${formatEth(PARAMS.SEED_TIER_DEEP)} ETH`,
+                value: formatEth(PARAMS.SEED_TIER_DEEP),
+              },
             ]}
           />
           <Button

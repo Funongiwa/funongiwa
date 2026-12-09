@@ -8,6 +8,18 @@ import {
 } from '@funongiwa/sdk/math';
 import { formatBpsPercent, formatEth, formatTinyPriceEth, formatTokenCompact } from '@funongiwa/ui';
 
+function formatHoldDuration(seconds: number, locale: 'en' | 'ko'): string {
+  if (seconds % 3600 === 0) {
+    const h = seconds / 3600;
+    return locale === 'ko' ? `${h}시간` : `${h}-hour`;
+  }
+  if (seconds % 60 === 0) {
+    const m = seconds / 60;
+    return locale === 'ko' ? `${m}분` : `${m}-minute`;
+  }
+  return locale === 'ko' ? `${seconds}초` : `${seconds}-second`;
+}
+
 export default async function HelpPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -116,7 +128,7 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
             floorRatio: formatBpsPercent(starterRatioBps, 1),
             poolPrice: formatTinyPriceEth(gradPoolPrice),
             redeemFeePct: PARAMS.REDEEM_FEE_BPS / 100,
-            holdHours: PARAMS.REDEEM_HOLD / 3600,
+            holdDuration: formatHoldDuration(PARAMS.REDEEM_HOLD, uiLocale),
             dailyCapPct: PARAMS.REDEEM_DAILY_CAP_BPS / 100,
           })}
         </p>

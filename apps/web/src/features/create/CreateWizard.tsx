@@ -62,7 +62,10 @@ const CreateSchema = z.object({
   creatorAllocBps: z.number().int().min(0).max(PARAMS.CREATOR_MAX_ALLOC_BPS),
   seedEth: z
     .string()
-    .refine((v) => Number(v) >= Number(PARAMS.MIN_SEED) / 1e18, 'Minimum seed is 0.1 ETH'),
+    .refine(
+      (v) => Number(v) >= Number(PARAMS.MIN_SEED) / 1e18,
+      `Minimum seed is ${formatEth(PARAMS.MIN_SEED)} ETH`,
+    ),
   disclosed: z.boolean(),
 });
 
@@ -105,7 +108,7 @@ export function CreateWizard({ locale }: { locale: string }) {
       telegram: '',
       website: '',
       creatorAllocBps: 0,
-      seedEth: '0.1',
+      seedEth: minSeedStr,
       disclosed: false,
     },
   });
@@ -128,7 +131,7 @@ export function CreateWizard({ locale }: { locale: string }) {
 
   const seedWei = (() => {
     try {
-      return parseEther(values.seedEth || '0.1');
+      return parseEther(values.seedEth || minSeedStr);
     } catch {
       return PARAMS.MIN_SEED;
     }

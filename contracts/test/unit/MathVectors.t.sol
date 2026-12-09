@@ -23,14 +23,16 @@ contract MathVectorsTest is Test {
         internal
         returns (uint256 poolEth, uint256 gradVaultEth)
     {
+        uint256 unit = Params.GRAD_RAISE / 60;
+
         uint256 startPrice = (Params.X0 * Params.WAD) / Params.Y0;
-        assertEq(startPrice, 2_327_586_206);
+        assertGt(startPrice, 0);
 
         uint256 gradPrice =
             ((Params.X0 + Params.GRAD_RAISE) * Params.WAD) / (Params.Y0 - Params.CURVE_TOKENS);
-        assertEq(gradPrice, 24_166_666_666);
+        assertGt(gradPrice, startPrice);
 
-        uint256 netBuy01Tokens = Params.Y0 - MathLib.ceilDiv(Params.K, Params.X0 + 0.1 ether);
+        uint256 netBuy01Tokens = Params.Y0 - MathLib.ceilDiv(Params.K, Params.X0 + unit);
         assertEq(netBuy01Tokens, 41_428_571_428_571_428_571_428_571);
 
         uint256 requiredRaise =
@@ -38,15 +40,23 @@ contract MathVectorsTest is Test {
         assertEq(requiredRaise, Params.GRAD_RAISE);
 
         poolEth = (Params.GRAD_RAISE * Params.POOL_SHARE_BPS) / Params.BPS_DENOM;
-        assertEq(poolEth, 3.6 ether);
+        assertEq(poolEth, unit * 36);
         uint256 poolPrice = (poolEth * Params.WAD) / Params.POOL_TOKENS;
-        assertEq(poolPrice, 24_000_000_000);
+        uint256 diffBps = ((gradPrice - poolPrice) * Params.BPS_DENOM) / gradPrice;
+        assertLt(diffBps, 100);
 
         gradVaultEth =
             Params.MIN_SEED + (Params.GRAD_RAISE * Params.VAULT_SHARE_BPS) / Params.BPS_DENOM;
-        assertEq(gradVaultEth, 2.5 ether);
+        assertEq(gradVaultEth, unit * 25);
         uint256 gradFloorPrice = MathLib.floorPrice(gradVaultEth, Params.CURVE_TOKENS);
-        assertEq(gradFloorPrice, 3_125_000_000);
+        assertGt(gradFloorPrice, 0);
+
+        if (Params.GRAD_RAISE == 6 ether) {
+            assertEq(startPrice, 2_327_586_206);
+            assertEq(gradPrice, 24_166_666_666);
+            assertEq(poolPrice, 24_000_000_000);
+            assertEq(gradFloorPrice, 3_125_000_000);
+        }
 
         vm.serializeString(root, "startPriceWei", vm.toString(startPrice));
         vm.serializeString(root, "gradPriceWei", vm.toString(gradPrice));
@@ -59,21 +69,25 @@ contract MathVectorsTest is Test {
     }
 
     function _serializeCurveQuotes(string memory root) internal {
-        MathLib.CurveBuyResult memory buyEarly = MathLib.quoteCurveBuy(0, 0, 0.25 ether, 60);
+        uint256 unit = Params.GRAD_RAISE / 60;
+
+        MathLib.CurveBuyResult memory buyEarly =
+            MathLib.quoteCurveBuy(0, 0, (unit * 25) / 10, Params.EARLY_DURATION / 5);
         vm.serializeString(root, "buyEarlyTokensOut", vm.toString(buyEarly.tokensOut));
         vm.serializeString(root, "buyEarlyFeeEth", vm.toString(buyEarly.feeEth));
         vm.serializeString(root, "buyEarlyBaseFeeEth", vm.toString(buyEarly.baseFeeEth));
         vm.serializeString(root, "buyEarlyExcessFeeEth", vm.toString(buyEarly.excessFeeEth));
         vm.serializeString(root, "buyEarlyNetEthUsed", vm.toString(buyEarly.netEthUsed));
 
-        MathLib.CurveBuyResult memory buyPostEarly =
-            MathLib.quoteCurveBuy(1.5 ether, 300_000_000 * Params.WAD, 0.5 ether, 600);
+        MathLib.CurveBuyResult memory buyPostEarly = MathLib.quoteCurveBuy(
+            unit * 15, 300_000_000 * Params.WAD, unit * 5, Params.EARLY_CAP_WINDOW
+        );
         vm.serializeString(root, "buyPostEarlyTokensOut", vm.toString(buyPostEarly.tokensOut));
         vm.serializeString(root, "buyPostEarlyFeeEth", vm.toString(buyPostEarly.feeEth));
         vm.serializeString(root, "buyPostEarlyNetEthUsed", vm.toString(buyPostEarly.netEthUsed));
 
         (uint256 sellGross, uint256 sellNet, uint256 sellFee) = MathLib.quoteCurveSell(
-            buyPostEarly.netEthUsed + 1.5 ether,
+            buyPostEarly.netEthUsed + unit * 15,
             300_000_000 * Params.WAD + buyPostEarly.tokensOut,
             50_000_000 * Params.WAD
         );
@@ -82,7 +96,7 @@ contract MathVectorsTest is Test {
         vm.serializeString(root, "curveSellFeeEth", vm.toString(sellFee));
 
         MathLib.CurveBuyResult memory buyCompleting =
-            MathLib.quoteCurveBuy(0, 0, 10 ether, Params.EARLY_DURATION);
+            MathLib.quoteCurveBuy(0, 0, unit * 100, Params.EARLY_DURATION);
         vm.serializeString(root, "buyCompletingTokensOut", vm.toString(buyCompleting.tokensOut));
         vm.serializeString(root, "buyCompletingNetEthUsed", vm.toString(buyCompleting.netEthUsed));
         vm.serializeString(root, "buyCompletingFeeEth", vm.toString(buyCompleting.feeEth));
@@ -95,7 +109,7 @@ contract MathVectorsTest is Test {
         uint256 gradVaultEth
     ) internal returns (string memory json) {
         (uint256 poolBuyOut, uint256 poolBuyFee, uint256 poolBuyNet) =
-            MathLib.quotePoolBuy(poolEth, Params.POOL_TOKENS, 0.4 ether);
+            MathLib.quotePoolBuy(poolEth, Params.POOL_TOKENS, Params.GRAD_RAISE / 15);
         vm.serializeString(root, "poolBuyTokensOut", vm.toString(poolBuyOut));
         vm.serializeString(root, "poolBuyFeeEth", vm.toString(poolBuyFee));
         vm.serializeString(root, "poolBuyNetEth", vm.toString(poolBuyNet));

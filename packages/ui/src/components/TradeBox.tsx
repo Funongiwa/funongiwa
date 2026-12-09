@@ -39,6 +39,7 @@ export interface TradeBoxProps {
   priceImpactBps: number;
   feeSummary: string;
   feeDetails?: string;
+  buyQuickChips?: { label: string; value: string }[];
   submitting?: boolean;
   disabledReason?: string | null;
   onSubmit: () => void;
@@ -65,6 +66,7 @@ export function TradeBox({
   priceImpactBps,
   feeSummary,
   feeDetails,
+  buyQuickChips,
   submitting = false,
   disabledReason,
   onSubmit,
@@ -173,9 +175,11 @@ export function TradeBox({
         quickChips={
           side === 'buy'
             ? [
-                { label: '0.01 ETH', value: '0.01' },
-                { label: '0.05 ETH', value: '0.05' },
-                { label: '0.1 ETH', value: '0.1' },
+                ...(buyQuickChips ?? [
+                  { label: '0.01 ETH', value: '0.01' },
+                  { label: '0.05 ETH', value: '0.05' },
+                  { label: '0.1 ETH', value: '0.1' },
+                ]),
                 { label: 'Max', value: ethBalanceFormatted },
               ]
             : [

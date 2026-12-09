@@ -104,7 +104,7 @@ abstract contract TestBase is Test {
             uint256 y = Params.Y0 - curve.tokensSold();
             uint256 netNeeded = ((Params.K - 1) / (y - targetTokens)) + 1 - x;
             uint256 gross = ((netNeeded * Params.BPS_DENOM) / (Params.BPS_DENOM - Params.FEE_BPS))
-                + 0.001 ether;
+                + (Params.GRAD_RAISE / 6000);
 
             vm.prank(buyers[i]);
             curve.buy{value: gross}(1, buyers[i]);

@@ -427,7 +427,9 @@ describe('@funongiwa/indexer log replay and 5-block reorg', () => {
     expect(tokenRow['phase']).toBe('graduated');
     expect(tokenRow['healthState']).toBe('Healthy');
     expect(tokenRow['holderCount']).toBe(2);
-    expect(tokenRow['vaultEth']).toBe(2_469_375_000_000_000_000n);
+    expect(tokenRow['vaultEth']).toBe(
+      PARAMS.MIN_SEED + 2_400_000_000_000_000_000n - 30_625_000_000_000_000n,
+    );
     expect(db.rowsOf(trades)).toHaveLength(3);
     expect(db.rowsOf(redemptions)).toHaveLength(1);
     expect(db.rowsOf(candles).length).toBeGreaterThanOrEqual(6);

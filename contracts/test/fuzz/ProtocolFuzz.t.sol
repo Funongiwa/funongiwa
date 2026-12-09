@@ -18,8 +18,8 @@ contract ProtocolFuzzTest is TestBase {
         uint256 elapsed
     ) public pure {
         ethReserve = bound(ethReserve, 0, Params.GRAD_RAISE - 1);
-        grossEth = bound(grossEth, 1e12, 20 ether);
-        elapsed = bound(elapsed, 0, 1000);
+        grossEth = bound(grossEth, Params.GRAD_RAISE / 6_000_000, Params.GRAD_RAISE * 4);
+        elapsed = bound(elapsed, 0, Params.EARLY_CAP_WINDOW * 2);
 
         // Derive consistent tokensSold for ethReserve
         uint256 x = Params.X0 + ethReserve;
@@ -101,7 +101,7 @@ contract ProtocolFuzzTest is TestBase {
     }
 
     function testFuzz_CurveQuoteEqualsExecution(uint256 buyEth, uint256 sellFracBps) public {
-        buyEth = bound(buyEth, 0.005 ether, 0.08 ether);
+        buyEth = bound(buyEth, Params.GRAD_RAISE / 1200, Params.GRAD_RAISE / 75);
         sellFracBps = bound(sellFracBps, 100, 10_000);
 
         ILaunchFactory.Launch memory l = _launchDefault("QEX1", 0, Params.MIN_SEED);
@@ -129,7 +129,7 @@ contract ProtocolFuzzTest is TestBase {
     function testFuzz_PoolQuoteEqualsExecutionAndFeeSums(uint256 buyEth, uint256 sellFracBps)
         public
     {
-        buyEth = bound(buyEth, 0.005 ether, 1 ether);
+        buyEth = bound(buyEth, Params.GRAD_RAISE / 1200, Params.GRAD_RAISE / 6);
         sellFracBps = bound(sellFracBps, 100, 10_000);
 
         ILaunchFactory.Launch memory l = _launchDefault("QEX2", 0, Params.MIN_SEED);

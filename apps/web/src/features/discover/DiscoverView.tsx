@@ -358,7 +358,9 @@ export function DiscoverView({ locale }: { locale: string }) {
                 <div className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-2/80 p-3.5">
                   <Droplets className="h-4 w-4 text-text" aria-hidden="true" />
                   <p className="font-display text-sm font-bold text-text">{t('step2Title')}</p>
-                  <p className="text-xs leading-relaxed text-muted">{t('step2Body')}</p>
+                  <p className="text-xs leading-relaxed text-muted">
+                    {t('step2Body', { minSeed: formatEth(PARAMS.MIN_SEED) })}
+                  </p>
                 </div>
                 <div className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-2/80 p-3.5">
                   <Rocket className="h-4 w-4 text-text" aria-hidden="true" />

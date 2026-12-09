@@ -24,7 +24,7 @@ function graduateState(seedWei: bigint) {
   let ethReserve = 0n;
   let tokensSold = 0n;
   let vaultEth = seedWei;
-  const buyStep = 400_000_000_000_000_000n; // 0.4 ETH per wallet after early window
+  const buyStep = PARAMS.GRAD_RAISE / 15n; // ~6.67% of GRAD_RAISE per wallet after early window
 
   while (tokensSold < PARAMS.CURVE_TOKENS) {
     const q = quoteCurveBuy(ethReserve, tokensSold, buyStep, PARAMS.EARLY_DURATION + 1);
@@ -49,9 +49,10 @@ function graduateState(seedWei: bigint) {
 
 export function simulatePump(seedWei: bigint = PARAMS.MIN_SEED): ScenarioResult {
   const s = graduateState(seedWei);
-  // 25 buys of 0.5 ETH post-graduation
+  // 25 buys post-graduation scaled to GRAD_RAISE
+  const poolBuyStep = PARAMS.GRAD_RAISE / 12n;
   for (let i = 0; i < 25; i++) {
-    const q = quotePoolBuy(s.poolEth, s.poolToken, 500_000_000_000_000_000n);
+    const q = quotePoolBuy(s.poolEth, s.poolToken, poolBuyStep);
     s.poolEth += q.netEth;
     s.poolToken -= q.tokensOut;
     s.circulating += q.tokensOut;

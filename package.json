@@ -18,6 +18,8 @@
     "test": "turbo run test",
     "test:contracts": "forge test --root contracts -vvv",
     "gen:params": "pnpm --filter @funongiwa/config gen:params",
+    "params:testnet": "pnpm --filter @funongiwa/config params:testnet",
+    "params:prod": "pnpm --filter @funongiwa/config params:prod",
     "gen:abi": "pnpm --filter @funongiwa/sdk gen:abi",
     "deploy:local": "cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url http://127.0.0.1:8545 --broadcast",
     "deploy:sepolia": "cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url $RPC_URL --broadcast --verify",

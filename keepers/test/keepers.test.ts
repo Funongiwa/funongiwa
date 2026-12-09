@@ -96,13 +96,13 @@ describe('@funongiwa/keepers safety and eligibility', () => {
         token: '0x1',
         symbol: 'HOT',
         phase: 'active',
-        ethReserveWei: 5_500_000_000_000_000_000n,
+        ethReserveWei: (PARAMS.GRAD_RAISE * 92n) / 100n,
       },
       {
         token: '0x2',
         symbol: 'NEW',
         phase: 'active',
-        ethReserveWei: 500_000_000_000_000_000n,
+        ethReserveWei: (PARAMS.GRAD_RAISE * 8n) / 100n,
       },
     ]);
     expect(near).toHaveLength(1);

@@ -1,8 +1,22 @@
 import { expect, test } from '@playwright/test';
+import { PARAMS } from '@funongiwa/config/params';
+
+function formatEth(wei: bigint): string {
+  if (wei === 0n) return '0';
+  const num = Number(wei) / 1e18;
+  if (num > 0 && num < 0.0001) return '<0.0001';
+  return Number(num.toPrecision(4)).toString();
+}
 
 const BANNED_COPY = /\b(safe|guaranteed|rug-proof|risk-free|no-risk|sure thing)\b/i;
 const GRADUATED_TOKEN = '0x1111111111111111111111111111111111111111';
 const PREBOND_TOKEN = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const GRAD_VAULT_ETH =
+  (PARAMS.GRAD_RAISE * BigInt(PARAMS.VAULT_SHARE_BPS)) / BigInt(PARAMS.BPS_DENOM);
+const DEEP_UPFRONT_ETH = formatEth(PARAMS.SEED_TIER_DEEP + PARAMS.CREATION_FEE);
+const STD_SIM_VAULT_ETH = formatEth(PARAMS.SEED_TIER_STANDARD + GRAD_VAULT_ETH);
+const DEEP_SIM_VAULT_ETH = formatEth(PARAMS.SEED_TIER_DEEP + GRAD_VAULT_ETH);
+const DEEP_SEED_ETH = formatEth(PARAMS.SEED_TIER_DEEP);
 
 test.describe('FunOnGiwa Web E2E', () => {
   test('Discover page renders EN and KO locales, search, tabs, theme toggle, and zero banned words', async ({
@@ -92,7 +106,7 @@ test.describe('FunOnGiwa Web E2E', () => {
       page.getByRole('heading', { name: 'Floor vault seed (non-refundable)' }),
     ).toBeVisible();
     await page.getByRole('button', { name: /Deep floor/ }).click();
-    await expect(page.getByText('2.002 ETH + gas')).toBeVisible();
+    await expect(page.getByText(`${DEEP_UPFRONT_ETH} ETH + gas`)).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();
 
     // Step 4: Review
@@ -142,10 +156,10 @@ test.describe('FunOnGiwa Web E2E', () => {
       page.getByRole('heading', { name: /Security boundaries & live protocol parameters/i }),
     ).toBeVisible();
 
-    // Floor Vault Simulator updates live from Starter/Standard to Deep (2 ETH + 2.4 ETH = 4.4 ETH)
-    await expect(page.getByTestId('sim-vault-eth')).toHaveText('2.9 ETH');
-    await page.getByRole('button', { name: /Deep \(2 ETH\)/ }).click();
-    await expect(page.getByTestId('sim-vault-eth')).toHaveText('4.4 ETH');
+    // Floor Vault Simulator updates live from Standard to Deep
+    await expect(page.getByTestId('sim-vault-eth')).toHaveText(`${STD_SIM_VAULT_ETH} ETH`);
+    await page.getByRole('button', { name: `Deep (${DEEP_SEED_ETH} ETH)` }).click();
+    await expect(page.getByTestId('sim-vault-eth')).toHaveText(`${DEEP_SIM_VAULT_ETH} ETH`);
     await expect(page.getByTestId('sim-floor-ratio')).toHaveText('22.9%');
 
     // Retention Fee Split Simulator toggles to Days 0-30 fixed (15.0% creator, 30.0% floor incl. 15% redirect)

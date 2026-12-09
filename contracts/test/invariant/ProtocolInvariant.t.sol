@@ -72,7 +72,7 @@ contract ProtocolHandler is Test {
         if (curve.phase() != IBondingCurve.Phase.Active) return;
 
         address actor = actors[actorSeed % actors.length];
-        ethAmt = bound(ethAmt, 0.005 ether, 0.5 ether);
+        ethAmt = bound(ethAmt, Params.GRAD_RAISE / 1200, Params.GRAD_RAISE / 12);
 
         vm.roll(block.number + 1);
         vm.warp(block.timestamp + 60);
@@ -107,7 +107,7 @@ contract ProtocolHandler is Test {
         if (curve.phase() != IBondingCurve.Phase.Graduated) return;
 
         address actor = actors[actorSeed % actors.length];
-        ethAmt = bound(ethAmt, 0.005 ether, 1 ether);
+        ethAmt = bound(ethAmt, Params.GRAD_RAISE / 1200, Params.GRAD_RAISE / 6);
         vm.warp(block.timestamp + 300);
         vm.deal(actor, ethAmt);
         vm.prank(actor);

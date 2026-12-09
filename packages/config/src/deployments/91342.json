@@ -1,20 +1,20 @@
 {
   "chainId": 91342,
-  "paramsVersion": "1.0.0",
-  "deployedAtBlock": 43379402,
-  "protocolConfig": "0x5b9983840c33b95b0faa12c1f282e8437cbb9c4a",
-  "timelock": "0xc5e43f0fcbf21a0539f05332f8cf6b53bea0e283",
-  "factory": "0x7d1b3977382a8b5e2bd7776d8c3f36559436f01a",
-  "feeSplitter": "0xd27cd14d8a46e84439eb5970a65f8bea92ca9917",
-  "buybackExecutor": "0x21050c752f2744393a174e49e5b259af61c496f9",
-  "retentionOracle": "0x23622c321ce8a2e3ce2303d782e9ecc23ae37c5c",
+  "paramsVersion": "1.0.0-testnet",
+  "deployedAtBlock": 43459518,
+  "protocolConfig": "0x7dad7ed3162cd521e684c5ec45f675673ff8fe3f",
+  "timelock": "0xb75e7b3a82f1c811f3f18ac1627d5a889a5d051a",
+  "factory": "0xb3d500ac11577825ab1d77264be7b0c976c9aa57",
+  "feeSplitter": "0xf8f5b88bd88ef82acc6459f0e7e24f0e3993143b",
+  "buybackExecutor": "0x63850efc04b8877a87c3a23a35ee75bc69a09bfa",
+  "retentionOracle": "0x257c426e6c3c58bbd472e2974b11d9d2771bd948",
   "implementations": {
-    "token": "0x6aea3e3abc82151afa0442251f569b0457285fe1",
-    "curve": "0x931324f4a53e56bc3df188f54d72334c09717a12",
-    "pool": "0xeaf72e081211d61174769b8447167c8b4ee2165e",
-    "vault": "0x0de1569817cf32de4f6511f68ab7f2d3c87ae6b6",
-    "vesting": "0x325dece0be55db8f5591e883fba7d01f5e67dbe5",
-    "rewards": "0xf3de918c69ab7e1dbf9243b26e27669b5327f77c",
-    "health": "0xf054448e4f8c6f7c89c5ef365d072df5e262d912"
+    "token": "0x9a94e3624b5dfcd92c905f0be1f47f5d27a56dce",
+    "curve": "0xb6e2da73181034c555448a9376b652b45895293e",
+    "pool": "0xb8872c08620b501c50062b7a7b8c07c3e1a25922",
+    "vault": "0x536cd751dd4bfde095605b073149de1ad2f8530b",
+    "vesting": "0x1905e1b9c4e458c47f9af25040b078a316719f01",
+    "rewards": "0x23bfde14543a6571706467346926468191ba8392",
+    "health": "0x44546655896b4e109680a5b39fb8e9f466534f5b"
   }
 }

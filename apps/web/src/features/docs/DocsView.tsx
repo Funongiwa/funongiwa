@@ -27,6 +27,21 @@ const GRADE_BANDS = [
   { grade: 'E', range: '0 – 34', tone: 'bg-[var(--grade-e)] text-ink' },
 ] as const;
 
+function formatDuration(seconds: number, locale: 'en' | 'ko', compact = false): string {
+  if (seconds % 3600 === 0) {
+    const h = seconds / 3600;
+    if (locale === 'ko') return `${h}시간`;
+    return compact ? `${h}h` : `${h} hour${h === 1 ? '' : 's'}`;
+  }
+  if (seconds % 60 === 0) {
+    const m = seconds / 60;
+    if (locale === 'ko') return `${m}분`;
+    return compact ? `${m}m` : `${m} minute${m === 1 ? '' : 's'}`;
+  }
+  if (locale === 'ko') return `${seconds}초`;
+  return compact ? `${seconds}s` : `${seconds} seconds`;
+}
+
 export async function DocsView({ locale }: { locale: string }) {
   const t = await getTranslations('docs');
   const tFloor = await getTranslations('floor');
@@ -85,7 +100,7 @@ export async function DocsView({ locale }: { locale: string }) {
       group: 'Launch',
       key: 'CREATION_FEE / MIN_SEED',
       value: `${formatEth(PARAMS.CREATION_FEE)} / ${formatEth(PARAMS.MIN_SEED)} ETH`,
-      note: 'Non-refundable seed goes straight to FloorVault; 24h creator cooldown',
+      note: `Non-refundable seed goes straight to FloorVault; ${formatDuration(PARAMS.LAUNCH_COOLDOWN, 'en', true)} creator cooldown`,
     },
     {
       group: 'Curve',
@@ -115,7 +130,7 @@ export async function DocsView({ locale }: { locale: string }) {
       group: 'Floor',
       key: 'REDEEM_FEE / DAILY_CAP',
       value: `${formatBpsPercent(PARAMS.REDEEM_FEE_BPS, 0)} / ${formatBpsPercent(PARAMS.REDEEM_DAILY_CAP_BPS, 0)}`,
-      note: `Redemption fee stays in vault; ${PARAMS.REDEEM_HOLD / 3600}h hold after pool buys; UTC daily cap`,
+      note: `Redemption fee stays in vault; ${formatDuration(PARAMS.REDEEM_HOLD, 'en', true)} hold after pool buys; UTC daily cap`,
     },
     {
       group: 'Fees',
@@ -126,8 +141,8 @@ export async function DocsView({ locale }: { locale: string }) {
     {
       group: 'Buyback',
       key: 'BUYBACK_INTERVAL / IMPACT',
-      value: `${PARAMS.BUYBACK_INTERVAL / 3600}h / ≤ ${formatBpsPercent(PARAMS.BUYBACK_MAX_IMPACT_BPS, 0)}`,
-      note: `Permissionless hourly execution; max ${PARAMS.BUYBACK_MAX_BPS / 100}% of escrow per run; tokens burned`,
+      value: `${formatDuration(PARAMS.BUYBACK_INTERVAL, 'en', true)} / ≤ ${formatBpsPercent(PARAMS.BUYBACK_MAX_IMPACT_BPS, 0)}`,
+      note: `Permissionless execution every ${formatDuration(PARAMS.BUYBACK_INTERVAL, 'en')}; max ${PARAMS.BUYBACK_MAX_BPS / 100}% of escrow per run; tokens burned`,
     },
     {
       group: 'Lifecycle',
@@ -533,9 +548,14 @@ export async function DocsView({ locale }: { locale: string }) {
               </li>
               <li>
                 <strong className="font-semibold text-text">
-                  {t('floorRule2Title', { hours: PARAMS.REDEEM_HOLD / 3600 })}:
+                  {t('floorRule2Title', {
+                    duration: formatDuration(PARAMS.REDEEM_HOLD, uiLocale),
+                  })}
+                  :
                 </strong>{' '}
-                {t('floorRule2Body', { hours: PARAMS.REDEEM_HOLD / 3600 })}
+                {t('floorRule2Body', {
+                  duration: formatDuration(PARAMS.REDEEM_HOLD, uiLocale),
+                })}
               </li>
               <li>
                 <strong className="font-semibold text-text">
@@ -579,7 +599,7 @@ export async function DocsView({ locale }: { locale: string }) {
                 </h3>
                 <p className="mt-1 text-[14.5px] leading-[1.7] text-muted">
                   {t('buybackOracleBody', {
-                    hours: PARAMS.BUYBACK_INTERVAL / 3600,
+                    interval: formatDuration(PARAMS.BUYBACK_INTERVAL, uiLocale, true),
                     maxBps: PARAMS.BUYBACK_MAX_BPS / 100,
                     impactBps: PARAMS.BUYBACK_MAX_IMPACT_BPS / 100,
                     stepPct: PARAMS.RETENTION_MAX_STEP_BPS / 100,

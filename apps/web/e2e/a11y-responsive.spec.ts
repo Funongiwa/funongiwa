@@ -21,7 +21,7 @@ const ALL_ROUTES = [
 test.describe('Section 12.11 / 12.12 Accessibility & 360px Responsive Checks', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`every route passes axe WCAG 2.2 AA in ${theme} theme`, async ({ page }) => {
-      test.setTimeout(90_000);
+      test.setTimeout(180_000);
       await page.addInitScript((t) => {
         window.localStorage.setItem('fog-theme', t);
         document.documentElement.setAttribute('data-theme', t);

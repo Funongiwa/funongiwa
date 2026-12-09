@@ -138,7 +138,7 @@ contract CoverageAndRevertsTest is TestBase {
         // Direct user burn works
         vm.warp(block.timestamp + Params.EARLY_CAP_WINDOW + 1);
         vm.prank(alice);
-        uint256 out = IBondingCurve(l.curve).buy{value: 0.05 ether}(1, alice);
+        uint256 out = IBondingCurve(l.curve).buy{value: Params.GRAD_RAISE / 120}(1, alice);
         uint256 supBefore = tok.totalSupply();
         vm.prank(alice);
         tok.burn(out / 2);
@@ -149,12 +149,14 @@ contract CoverageAndRevertsTest is TestBase {
         ILaunchFactory.Launch memory l = _launchDefault("CRVG", 100, Params.MIN_SEED);
         BondingCurve curve = BondingCurve(l.curve);
 
+        uint256 unit = Params.GRAD_RAISE / 60;
+
         // View helpers
         assertEq(curve.currentFeeBps(), Params.EARLY_FEE_START_BPS);
-        (uint256 qOut, uint256 qFee, uint256 qGross, bool qComp) = curve.quoteBuy(0.05 ether);
+        (uint256 qOut, uint256 qFee, uint256 qGross, bool qComp) = curve.quoteBuy(unit / 2);
         assertGt(qOut, 0);
         assertGt(qFee, 0);
-        assertEq(qGross, 0.05 ether);
+        assertEq(qGross, unit / 2);
         assertFalse(qComp);
 
         // Buy reverts: zero amount, zero recipient, slippage
@@ -164,16 +166,16 @@ contract CoverageAndRevertsTest is TestBase {
 
         vm.prank(alice);
         vm.expectRevert(Errors.ZeroAddress.selector);
-        curve.buy{value: 0.02 ether}(1, address(0));
+        curve.buy{value: unit / 5}(1, address(0));
 
         vm.prank(alice);
         vm.expectRevert(Errors.SlippageExceeded.selector);
-        curve.buy{value: 0.02 ether}(type(uint256).max, alice);
+        curve.buy{value: unit / 5}(type(uint256).max, alice);
 
         // Buy then quoteSell & sell reverts
         vm.warp(block.timestamp + Params.EARLY_CAP_WINDOW + 1);
         vm.prank(alice);
-        uint256 bought = curve.buy{value: 0.05 ether}(1, alice);
+        uint256 bought = curve.buy{value: unit / 2}(1, alice);
 
         (uint256 sellNet, uint256 sellFee) = curve.quoteSell(bought / 2);
         assertGt(sellNet, 0);
@@ -221,8 +223,9 @@ contract CoverageAndRevertsTest is TestBase {
 
         // Graduate then exercise quotes & error branches
         _graduateLaunch(l);
+        uint256 unit = Params.GRAD_RAISE / 60;
 
-        (uint256 buyOut, uint256 buyFee) = pool.quoteBuy(0.1 ether);
+        (uint256 buyOut, uint256 buyFee) = pool.quoteBuy(unit);
         assertGt(buyOut, 0);
         assertGt(buyFee, 0);
 
@@ -232,14 +235,14 @@ contract CoverageAndRevertsTest is TestBase {
 
         vm.prank(alice);
         vm.expectRevert(Errors.ZeroAddress.selector);
-        pool.buy{value: 0.1 ether}(1, address(0));
+        pool.buy{value: unit}(1, address(0));
 
         vm.prank(alice);
         vm.expectRevert(Errors.SlippageExceeded.selector);
-        pool.buy{value: 0.1 ether}(type(uint256).max, alice);
+        pool.buy{value: unit}(type(uint256).max, alice);
 
         vm.prank(alice);
-        uint256 bought = pool.buy{value: 0.1 ether}(buyOut, alice);
+        uint256 bought = pool.buy{value: unit}(buyOut, alice);
         assertEq(bought, buyOut);
 
         (uint256 sellNet, uint256 sellFee) = pool.quoteSell(bought / 2);
@@ -297,15 +300,16 @@ contract CoverageAndRevertsTest is TestBase {
         vault.redeem(1e18, 1, alice);
 
         // Authorized deposit() routes via _defaultDepositKind
-        vm.deal(l.curve, 0.05 ether);
+        uint256 unit = Params.GRAD_RAISE / 60;
+        vm.deal(l.curve, unit);
         vm.prank(l.curve);
-        vault.deposit{value: 0.02 ether}();
-        assertEq(vault.totalEth(), Params.MIN_SEED + 0.02 ether);
+        vault.deposit{value: unit / 5}();
+        assertEq(vault.totalEth(), Params.MIN_SEED + unit / 5);
 
         // Graduate then test redeem validation + capLeft decrement
         _graduateLaunch(l);
         vm.prank(alice);
-        uint256 bought = IPool(l.pool).buy{value: 0.1 ether}(1, alice);
+        uint256 bought = IPool(l.pool).buy{value: unit}(1, alice);
         vm.warp(block.timestamp + Params.REDEEM_HOLD + 1);
 
         uint256 capBefore = vault.capLeft();
@@ -407,7 +411,7 @@ contract CoverageAndRevertsTest is TestBase {
         // Graduate and test Buyback interval & escrow reverts
         _graduateLaunch(l);
         vm.prank(alice);
-        IPool(l.pool).buy{value: 2 ether}(1, alice);
+        IPool(l.pool).buy{value: Params.GRAD_RAISE / 3}(1, alice);
 
         buyback.execute(l.token);
         vm.expectRevert(Errors.BuybackIntervalNotElapsed.selector);

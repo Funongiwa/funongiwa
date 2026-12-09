@@ -27,19 +27,21 @@ const GRAD_POOL_ETH = (PARAMS.GRAD_RAISE * BigInt(PARAMS.POOL_SHARE_BPS)) / BPS_
 const GRAD_VAULT_ETH = (PARAMS.GRAD_RAISE * BigInt(PARAMS.VAULT_SHARE_BPS)) / BPS_DENOM;
 const GRAD_POOL_PRICE = poolSpotPriceWei(GRAD_POOL_ETH, PARAMS.POOL_TOKENS);
 const SAMPLE_REDEEM_TOKENS = PARAMS.REF_SUPPLY / 100n;
-const MIN_SEED_TENTHS = Number((PARAMS.MIN_SEED * 10n) / PARAMS.WAD);
-const STANDARD_SEED_TENTHS = Number((PARAMS.SEED_TIER_STANDARD * 10n) / PARAMS.WAD);
-const DEEP_SEED_TENTHS = Number((PARAMS.SEED_TIER_DEEP * 10n) / PARAMS.WAD);
+const SAMPLE_BUY_ETH = PARAMS.GRAD_RAISE / 6n;
+const SEED_UNIT_WEI = PARAMS.MIN_SEED;
+const MIN_SEED_UNITS = 1;
+const STANDARD_SEED_UNITS = Math.max(1, Number(PARAMS.SEED_TIER_STANDARD / SEED_UNIT_WEI));
+const DEEP_SEED_UNITS = Math.max(1, Number(PARAMS.SEED_TIER_DEEP / SEED_UNIT_WEI));
+const MAX_SEED_UNITS = 50;
 
 export function EarlyFeeInspector({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
   const t = useTranslations('docs');
-  const [elapsedSec, setElapsedSec] = useState<number>(60);
+  const [elapsedSec, setElapsedSec] = useState<number>(Math.floor(PARAMS.EARLY_DURATION / 2));
 
   const earlyFeeSim = useMemo(() => {
     const totalFeeBps = curveFeeBps(elapsedSec);
     const excessFeeBps = Math.max(0, totalFeeBps - PARAMS.FEE_BPS);
-    const sampleBuyEth = 1_000_000_000_000_000_000n;
-    const quote = quoteCurveBuy(0n, 0n, sampleBuyEth, elapsedSec);
+    const quote = quoteCurveBuy(0n, 0n, SAMPLE_BUY_ETH, elapsedSec);
     const walletCap = curveWalletCap(elapsedSec);
     return { totalFeeBps, excessFeeBps, quote, walletCap };
   }, [elapsedSec]);
@@ -62,7 +64,7 @@ export function EarlyFeeInspector({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
           type="range"
           min={0}
           max={PARAMS.EARLY_CAP_WINDOW}
-          step={15}
+          step={Math.max(5, Math.floor(PARAMS.EARLY_CAP_WINDOW / 40))}
           value={elapsedSec}
           onChange={(e) => setElapsedSec(Number(e.target.value))}
           className="h-6 w-full cursor-pointer accent-primary"
@@ -94,7 +96,9 @@ export function EarlyFeeInspector({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-muted">{t('earlyMetricOut')}</dt>
+          <dt className="text-xs text-muted">
+            {t('earlyMetricOut', { eth: formatEth(SAMPLE_BUY_ETH) })}
+          </dt>
           <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatTokenCompact(earlyFeeSim.quote.tokensOut, uiLocale)}
           </dd>
@@ -106,29 +110,29 @@ export function EarlyFeeInspector({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
 
 export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
   const t = useTranslations('docs');
-  const [seedTenths, setSeedTenths] = useState<number>(STANDARD_SEED_TENTHS);
+  const [seedUnits, setSeedUnits] = useState<number>(STANDARD_SEED_UNITS);
   const [burnPct, setBurnPct] = useState<number>(0);
 
   const seedPresets = [
     {
       key: 'starter',
       label: t('presetStarter', { eth: formatEth(PARAMS.MIN_SEED) }),
-      tenths: MIN_SEED_TENTHS,
+      units: MIN_SEED_UNITS,
     },
     {
       key: 'standard',
       label: t('presetStandard', { eth: formatEth(PARAMS.SEED_TIER_STANDARD) }),
-      tenths: STANDARD_SEED_TENTHS,
+      units: STANDARD_SEED_UNITS,
     },
     {
       key: 'deep',
       label: t('presetDeep', { eth: formatEth(PARAMS.SEED_TIER_DEEP) }),
-      tenths: DEEP_SEED_TENTHS,
+      units: DEEP_SEED_UNITS,
     },
   ] as const;
 
   const floorSim = useMemo(() => {
-    const seedWei = BigInt(seedTenths) * 100_000_000_000_000_000n;
+    const seedWei = BigInt(seedUnits) * SEED_UNIT_WEI;
     const tier = getSeedTier(seedWei);
     const vaultAtGrad = seedWei + GRAD_VAULT_ETH;
     const circulating = (PARAMS.CURVE_TOKENS * BigInt(100 - burnPct)) / 100n;
@@ -139,6 +143,7 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
     const dailyCapEth = (vaultAtGrad * BigInt(PARAMS.REDEEM_DAILY_CAP_BPS)) / BPS_DENOM;
 
     return {
+      seedWei,
       tier,
       vaultAtGrad,
       circulating,
@@ -148,7 +153,7 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
       redeemQuote,
       dailyCapEth,
     };
-  }, [seedTenths, burnPct]);
+  }, [seedUnits, burnPct]);
 
   return (
     <div data-testid="floor-simulator" className="rounded-md border border-border bg-surface p-5">
@@ -161,13 +166,13 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
 
       <div className="mt-3 flex flex-wrap gap-2">
         {seedPresets.map((preset) => {
-          const active = seedTenths === preset.tenths;
+          const active = seedUnits === preset.units;
           return (
             <Button
               key={preset.key}
               variant={active ? 'primary' : 'secondary'}
               size="sm"
-              onClick={() => setSeedTenths(preset.tenths)}
+              onClick={() => setSeedUnits(preset.units)}
             >
               {preset.label}
             </Button>
@@ -182,23 +187,23 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
               {t('seedSliderLabel')}
             </label>
             <span className="font-mono font-medium tabular-nums text-text">
-              {(seedTenths / 10).toFixed(1)} ETH
+              {formatEth(floorSim.seedWei)} ETH
             </span>
           </div>
           <input
             id="docs-seed-slider"
             type="range"
-            min={MIN_SEED_TENTHS}
-            max={50}
+            min={MIN_SEED_UNITS}
+            max={MAX_SEED_UNITS}
             step={1}
-            value={seedTenths}
-            onChange={(e) => setSeedTenths(Number(e.target.value))}
+            value={seedUnits}
+            onChange={(e) => setSeedUnits(Number(e.target.value))}
             className="mt-1.5 h-6 w-full cursor-pointer accent-primary"
           />
           <div className="flex justify-between font-mono text-[11px] text-muted">
             <span>{formatEth(PARAMS.MIN_SEED)} ETH</span>
             <span>{formatEth(PARAMS.SEED_TIER_DEEP)} ETH</span>
-            <span>5.0 ETH</span>
+            <span>{formatEth(BigInt(MAX_SEED_UNITS) * SEED_UNIT_WEI)} ETH</span>
           </div>
         </div>
 

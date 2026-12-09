@@ -5,7 +5,7 @@ pragma solidity 0.8.26;
 /// @title Params
 /// @notice Compile-time protocol parameter registry for FunOnGiwa.
 library Params {
-    string internal constant PARAMS_VERSION = "1.0.0";
+    string internal constant PARAMS_VERSION = "1.0.0-testnet";
     uint256 internal constant WAD = 1_000_000_000_000_000_000;
     uint256 internal constant REWARD_PRECISION = 1_000_000_000_000_000_000_000_000_000;
     uint16 internal constant BPS_DENOM = 10_000;
@@ -15,18 +15,18 @@ library Params {
     uint256 internal constant POOL_TOKENS = 150_000_000_000_000_000_000_000_000;
     uint256 internal constant CREATOR_MAX_ALLOC = 50_000_000_000_000_000_000_000_000;
     uint16 internal constant CREATOR_MAX_ALLOC_BPS = 500;
-    uint256 internal constant X0 = 2_700_000_000_000_000_000;
+    uint256 internal constant X0 = 2_700_000_000_000_000;
     uint256 internal constant Y0 = 1_160_000_000_000_000_000_000_000_000;
-    uint256 internal constant K = 3_132_000_000_000_000_000_000_000_000_000_000_000_000_000_000;
-    uint256 internal constant GRAD_RAISE = 6_000_000_000_000_000_000;
+    uint256 internal constant K = 3_132_000_000_000_000_000_000_000_000_000_000_000_000_000;
+    uint256 internal constant GRAD_RAISE = 6_000_000_000_000_000;
     uint16 internal constant POOL_SHARE_BPS = 6000;
     uint16 internal constant VAULT_SHARE_BPS = 4000;
     uint16 internal constant FEE_BPS = 100;
     uint16 internal constant EARLY_FEE_START_BPS = 1000;
-    uint64 internal constant EARLY_DURATION = 300;
-    uint16 internal constant WALLET_CAP_EARLY_BPS = 200;
-    uint64 internal constant EARLY_CAP_WINDOW = 600;
-    uint16 internal constant WALLET_CAP_BPS = 500;
+    uint64 internal constant EARLY_DURATION = 60;
+    uint16 internal constant WALLET_CAP_EARLY_BPS = 2500;
+    uint64 internal constant EARLY_CAP_WINDOW = 120;
+    uint16 internal constant WALLET_CAP_BPS = 5000;
     uint16 internal constant FEE_SPLIT_CREATOR_MAX_BPS = 3000;
     uint16 internal constant FEE_SPLIT_HOLDERS_BPS = 3000;
     uint16 internal constant FEE_SPLIT_FLOOR_BPS = 1500;
@@ -35,14 +35,14 @@ library Params {
     uint16 internal constant CREATOR_FIXED_BPS = 1500;
     uint64 internal constant CREATOR_FIXED_DAYS = 30;
     uint16 internal constant CREATOR_MIN_BPS = 500;
-    uint256 internal constant CREATION_FEE = 2_000_000_000_000_000;
-    uint256 internal constant MIN_SEED = 100_000_000_000_000_000;
-    uint256 internal constant SEED_TIER_STANDARD = 500_000_000_000_000_000;
-    uint256 internal constant SEED_TIER_DEEP = 2_000_000_000_000_000_000;
-    uint64 internal constant LAUNCH_COOLDOWN = 86_400;
+    uint256 internal constant CREATION_FEE = 100_000_000_000_000;
+    uint256 internal constant MIN_SEED = 100_000_000_000_000;
+    uint256 internal constant SEED_TIER_STANDARD = 500_000_000_000_000;
+    uint256 internal constant SEED_TIER_DEEP = 2_000_000_000_000_000;
+    uint64 internal constant LAUNCH_COOLDOWN = 60;
     uint16 internal constant REDEEM_FEE_BPS = 200;
     uint16 internal constant REDEEM_DAILY_CAP_BPS = 1000;
-    uint64 internal constant REDEEM_HOLD = 3600;
+    uint64 internal constant REDEEM_HOLD = 60;
     uint256 internal constant FLOOR_MIN_DENOM = 50_000_000_000_000_000_000_000_000;
     uint64 internal constant VESTING_DURATION_DAYS = 90;
     uint64 internal constant VESTING_DURATION = 7_776_000;
@@ -58,10 +58,10 @@ library Params {
     uint64 internal constant RETENTION_WINDOW_DAYS = 30;
     uint16 internal constant RETENTION_MAX_STEP_BPS = 2000;
     uint64 internal constant RETENTION_STALE_DAYS = 14;
-    uint64 internal constant BUYBACK_INTERVAL = 3600;
+    uint64 internal constant BUYBACK_INTERVAL = 300;
     uint16 internal constant BUYBACK_MAX_BPS = 1000;
     uint16 internal constant BUYBACK_MAX_IMPACT_BPS = 200;
-    uint256 internal constant BUYBACK_MIN_ESCROW = 1_000_000_000_000_000;
+    uint256 internal constant BUYBACK_MIN_ESCROW = 1_000_000_000_000;
     uint64 internal constant TIMELOCK_DELAY = 172_800;
     uint16 internal constant MATURITY_FACTOR_MIN_BPS = 1000;
     uint16 internal constant MATURITY_FACTOR_DEFAULT_BPS = 10_000;
