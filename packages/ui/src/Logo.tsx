@@ -63,13 +63,13 @@ export function Logo({ size = 28, className = '', ...props }: LogoProps) {
 export function Wordmark({ className = '' }: { className?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-2 font-display text-[22px] leading-none tracking-[-1px] text-text ${className}`}
+      className={`inline-flex items-center gap-2 font-display text-[21px] leading-none tracking-[-0.03em] text-text ${className}`}
     >
       <Logo size={26} />
       <span>
-        <span className="font-extrabold">Fun</span>
-        <span className="font-normal">On</span>
-        <span className="font-extrabold">Giwa</span>
+        <span className="font-bold">Fun</span>
+        <span className="font-medium opacity-80">On</span>
+        <span className="font-bold">Giwa</span>
       </span>
     </span>
   );

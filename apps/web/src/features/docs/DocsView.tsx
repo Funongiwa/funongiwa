@@ -1,27 +1,8 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import {
-  Activity,
-  ArrowRight,
-  BookOpen,
-  Coins,
-  Layers,
-  Lock,
-  Scale,
-  ShieldCheck,
-  TrendingUp,
-  Vault,
-} from 'lucide-react';
 import { PARAMS } from '@funongiwa/config';
 import { curveSpotPriceWei, poolSpotPriceWei } from '@funongiwa/sdk/math';
-import {
-  Badge,
-  Card,
-  formatBpsPercent,
-  formatEth,
-  formatTinyPriceEth,
-  formatTokenCompact,
-} from '@funongiwa/ui';
+import { formatBpsPercent, formatEth, formatTinyPriceEth, formatTokenCompact } from '@funongiwa/ui';
 import { EarlyFeeInspector, FloorVaultSimulator, RetentionFeeSimulator } from './DocsSimulators.js';
 
 const BPS_DENOM = BigInt(PARAMS.BPS_DENOM);
@@ -66,8 +47,8 @@ export async function DocsView({ locale }: { locale: string }) {
   ] as const;
 
   const trustComponents = [
-    { name: t('trustCompFloor'), points: 25, color: 'bg-celadon' },
-    { name: t('trustCompRetention'), points: 20, color: 'bg-coral' },
+    { name: t('trustCompFloor'), points: 25 },
+    { name: t('trustCompRetention'), points: 20 },
     {
       name: t('trustCompSeed', {
         starter: formatEth(PARAMS.MIN_SEED),
@@ -75,11 +56,10 @@ export async function DocsView({ locale }: { locale: string }) {
         deep: formatEth(PARAMS.SEED_TIER_DEEP),
       }),
       points: 15,
-      color: 'bg-sun',
     },
-    { name: t('trustCompConduct'), points: 15, color: 'bg-celadon' },
-    { name: t('trustCompDist'), points: 15, color: 'bg-coral' },
-    { name: t('trustCompHealth'), points: 10, color: 'bg-sun' },
+    { name: t('trustCompConduct'), points: 15 },
+    { name: t('trustCompDist'), points: 15 },
+    { name: t('trustCompHealth'), points: 10 },
   ] as const;
 
   const paramRows = [
@@ -92,274 +72,244 @@ export async function DocsView({ locale }: { locale: string }) {
     {
       group: 'Supply',
       key: 'CURVE_TOKENS / POOL_TOKENS',
-      value: `${formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale)} / ${formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale)}`,
-      note: `${CURVE_PCT}% curve, ${POOL_PCT}% official pool`,
+      value: `${CURVE_PCT}% / ${POOL_PCT}%`,
+      note: `${formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale)} curve + ${formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale)} pool`,
     },
     {
       group: 'Supply',
-      key: 'CREATOR_MAX_ALLOC / VESTING',
-      value: `0–${CREATOR_MAX_PCT}% · ${PARAMS.VESTING_DURATION_DAYS}d`,
-      note: 'Optional creator allocation held in immutable CreatorVesting',
-    },
-    {
-      group: 'Curve',
-      key: 'X0 / Y0',
-      value: `${formatEth(PARAMS.X0)} ETH / ${formatTokenCompact(PARAMS.Y0, uiLocale)}`,
-      note: 'Virtual constant-product reserves (x · y = K)',
-    },
-    {
-      group: 'Curve',
-      key: 'GRAD_RAISE',
-      value: `${formatEth(PARAMS.GRAD_RAISE)} ETH`,
-      note: `${PARAMS.POOL_SHARE_BPS / 100}% (${formatEth(GRAD_POOL_ETH)} ETH) Pool / ${PARAMS.VAULT_SHARE_BPS / 100}% (${formatEth(GRAD_VAULT_ETH)} ETH) FloorVault`,
+      key: 'CREATOR_MAX_ALLOC_BPS',
+      value: `${CREATOR_MAX_PCT}% (${PARAMS.VESTING_DURATION_DAYS}d)`,
+      note: 'Linearly vested in CreatorVesting starting at graduation',
     },
     {
       group: 'Launch',
       key: 'CREATION_FEE / MIN_SEED',
-      value: `${formatEth(PARAMS.CREATION_FEE)} ETH / ${formatEth(PARAMS.MIN_SEED)} ETH`,
-      note: `Seed tiers: ${formatEth(PARAMS.MIN_SEED)}, ${formatEth(PARAMS.SEED_TIER_STANDARD)}, ${formatEth(PARAMS.SEED_TIER_DEEP)} ETH`,
+      value: `${formatEth(PARAMS.CREATION_FEE)} / ${formatEth(PARAMS.MIN_SEED)} ETH`,
+      note: 'Non-refundable seed goes straight to FloorVault; 24h creator cooldown',
     },
     {
-      group: 'Launch',
-      key: 'LAUNCH_COOLDOWN',
-      value: `${PARAMS.LAUNCH_COOLDOWN / 3600}h`,
-      note: 'Minimum wait between launches from the same wallet',
+      group: 'Curve',
+      key: 'GRAD_RAISE (X₀ / Y₀)',
+      value: `${formatEth(PARAMS.GRAD_RAISE)} ETH`,
+      note: `Virtual reserves X₀ = ${formatEth(PARAMS.X0)} ETH, Y₀ = ${formatTokenCompact(PARAMS.Y0, uiLocale)}`,
     },
     {
-      group: 'Guards',
-      key: 'EARLY_FEE_START_BPS / DURATION',
-      value: `${formatBpsPercent(PARAMS.EARLY_FEE_START_BPS, 0)} → ${formatBpsPercent(PARAMS.FEE_BPS, 0)} (${PARAMS.EARLY_DURATION}s)`,
-      note: 'Excess above base fee flows directly to FloorVault',
+      group: 'Curve',
+      key: 'EARLY_FEE_START_BPS',
+      value: `${formatBpsPercent(PARAMS.EARLY_FEE_START_BPS, 0)} → ${formatBpsPercent(PARAMS.FEE_BPS, 0)}`,
+      note: `Linear decay over ${PARAMS.EARLY_DURATION}s (${PARAMS.EARLY_DURATION / 60} min); excess sent to FloorVault`,
     },
     {
-      group: 'Guards',
-      key: 'WALLET_CAP_EARLY / WALLET_CAP',
-      value: `${PARAMS.WALLET_CAP_EARLY_BPS / 100}% (${PARAMS.EARLY_CAP_WINDOW / 60}m) → ${PARAMS.WALLET_CAP_BPS / 100}%`,
-      note: 'Pre-bond per-wallet holding cap plus one buy per block',
+      group: 'Curve',
+      key: 'WALLET_CAP_EARLY / STD',
+      value: `${PARAMS.WALLET_CAP_EARLY_BPS / 100}% / ${PARAMS.WALLET_CAP_BPS / 100}%`,
+      note: `Early cap for ${PARAMS.EARLY_CAP_WINDOW / 60} min + 1 buy per block per wallet`,
     },
     {
-      group: 'Fees',
-      key: 'FEE_BPS',
-      value: formatBpsPercent(PARAMS.FEE_BPS, 1),
-      note: `${PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100}% / ${PARAMS.FEE_SPLIT_HOLDERS_BPS / 100}% / ${PARAMS.FEE_SPLIT_FLOOR_BPS / 100}% / ${PARAMS.FEE_SPLIT_BUYBACK_BPS / 100}% / ${PARAMS.FEE_SPLIT_TREASURY_BPS / 100}%`,
-    },
-    {
-      group: 'Retention',
-      key: 'CREATOR_FIXED / MIN / MAX',
-      value: `${PARAMS.CREATOR_FIXED_BPS / 100}% (${PARAMS.CREATOR_FIXED_DAYS}d) → ${PARAMS.CREATOR_MIN_BPS / 100}%–${PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100}%`,
-      note: `${PARAMS.RETENTION_WINDOW_DAYS}d window, ±${PARAMS.RETENTION_MAX_STEP_BPS / 100}% max step, ${PARAMS.RETENTION_STALE_DAYS}d stale fallback`,
+      group: 'Graduation',
+      key: 'POOL_SHARE / VAULT_SHARE',
+      value: `${PARAMS.POOL_SHARE_BPS / 100}% / ${PARAMS.VAULT_SHARE_BPS / 100}%`,
+      note: `${formatEth(GRAD_POOL_ETH)} ETH to protocol-owned Pool + ${formatEth(GRAD_VAULT_ETH)} ETH to FloorVault`,
     },
     {
       group: 'Floor',
-      key: 'REDEEM_FEE / DAILY_CAP / HOLD',
-      value: `${formatBpsPercent(PARAMS.REDEEM_FEE_BPS, 0)} / ${formatBpsPercent(PARAMS.REDEEM_DAILY_CAP_BPS, 0)} UTC / ${PARAMS.REDEEM_HOLD / 3600}h`,
-      note: `FLOOR_MIN_DENOM = ${formatTokenCompact(PARAMS.FLOOR_MIN_DENOM, uiLocale)}`,
+      key: 'REDEEM_FEE / DAILY_CAP',
+      value: `${formatBpsPercent(PARAMS.REDEEM_FEE_BPS, 0)} / ${formatBpsPercent(PARAMS.REDEEM_DAILY_CAP_BPS, 0)}`,
+      note: `Redemption fee stays in vault; ${PARAMS.REDEEM_HOLD / 3600}h hold after pool buys; UTC daily cap`,
+    },
+    {
+      group: 'Fees',
+      key: 'FEE_SPLIT (C/H/F/B/T)',
+      value: `${PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100}/${PARAMS.FEE_SPLIT_HOLDERS_BPS / 100}/${PARAMS.FEE_SPLIT_FLOOR_BPS / 100}/${PARAMS.FEE_SPLIT_BUYBACK_BPS / 100}/${PARAMS.FEE_SPLIT_TREASURY_BPS / 100}%`,
+      note: `Creator scales ${PARAMS.CREATOR_MIN_BPS / 100}%–${PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100}% by ${PARAMS.RETENTION_WINDOW_DAYS}d retention; unearned goes to FloorVault`,
     },
     {
       group: 'Buyback',
-      key: 'BUYBACK_INTERVAL / MAX / IMPACT',
-      value: `${PARAMS.BUYBACK_INTERVAL / 3600}h / ${PARAMS.BUYBACK_MAX_BPS / 100}% / ${PARAMS.BUYBACK_MAX_IMPACT_BPS / 100}%`,
-      note: `Min escrow ${formatEth(PARAMS.BUYBACK_MIN_ESCROW)} ETH; bought tokens are burned`,
+      key: 'BUYBACK_INTERVAL / IMPACT',
+      value: `${PARAMS.BUYBACK_INTERVAL / 3600}h / ≤ ${formatBpsPercent(PARAMS.BUYBACK_MAX_IMPACT_BPS, 0)}`,
+      note: `Permissionless hourly execution; max ${PARAMS.BUYBACK_MAX_BPS / 100}% of escrow per run; tokens burned`,
     },
     {
-      group: 'Health',
-      key: 'GRACE / WATCH / WARNING',
-      value: `${PARAMS.GRACE_DAYS}d / ${PARAMS.WATCH_DAYS}d / ${PARAMS.WARNING_DAYS}d`,
-      note: `<${PARAMS.LOW_VOLUME_BPS / 100}% TVL & <${PARAMS.LOW_TRADERS} traders/day over ${PARAMS.HEALTH_WINDOW_DAYS}d`,
-    },
-    {
-      group: 'Health',
-      key: 'RECOVERY / TOPUP_RECOVER',
-      value: `${PARAMS.RECOVERY_DAYS}d / +${PARAMS.TOPUP_RECOVER_BPS / 100}%`,
-      note: `Pre-bond expiry: ${PARAMS.EXPIRY_DAYS}d; unclaimed sweep: ${PARAMS.EXPIRED_UNCLAIMED_DAYS}d`,
+      group: 'Lifecycle',
+      key: 'EXPIRY / GRACE / WATCH / WARN',
+      value: `${PARAMS.EXPIRY_DAYS}d / ${PARAMS.GRACE_DAYS}d / ${PARAMS.WATCH_DAYS}d / ${PARAMS.WARNING_DAYS}d`,
+      note: `Recovers after ${PARAMS.RECOVERY_DAYS} healthy days or +${PARAMS.TOPUP_RECOVER_BPS / 100}% FloorVault top-up`,
     },
     {
       group: 'Governance',
       key: 'TIMELOCK_DELAY',
-      value: `${PARAMS.TIMELOCK_DELAY / 3600}h`,
+      value: `${PARAMS.TIMELOCK_DELAY / 3600} hours`,
       note: 'Applies to future factory config only; existing tokens remain immutable',
     },
   ];
 
-  return (
-    <div className="flex flex-col gap-5">
-      {/* Compact Brand Hero Banner */}
-      <section className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-6 text-cloud md:px-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-pill bg-celadon px-2.5 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-ink">
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('badgeVersion', { version: PARAMS.PARAMS_VERSION })}
-              </span>
-              <span className="inline-flex items-center rounded-pill border border-cloud/20 bg-cloud/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sun">
-                {t('badgeImmutable')}
-              </span>
-            </div>
-            <h1 className="mt-2.5 font-display text-2xl font-extrabold tracking-tight text-cloud md:text-3xl">
-              {t('heroTitle')}
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#B9C2CF]">{t('heroSubtitle')}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/${locale}/create`}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-celadon px-4 text-sm font-bold text-ink transition-opacity hover:opacity-90"
-            >
-              {t('launchCta')}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href={`/${locale}/help`}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-cloud/25 bg-cloud/10 px-4 text-sm font-semibold text-cloud transition-colors hover:bg-cloud/15"
-            >
-              {t('quickSummaryCta')}
-            </Link>
-          </div>
-        </div>
-      </section>
+  const lifecycleStages = [
+    {
+      title: t('stage1Title'),
+      meta: `≥ ${formatEth(PARAMS.MIN_SEED)} ETH`,
+      body: t('stage1Body', { creationFee: formatEth(PARAMS.CREATION_FEE) }),
+    },
+    {
+      title: t('stage2Title'),
+      meta: t('stage2Badge', { gradEth: formatEth(PARAMS.GRAD_RAISE) }),
+      body: t('stage2Body', {
+        curveTokens: formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale),
+      }),
+    },
+    {
+      title: t('stage3Title'),
+      meta: `${PARAMS.POOL_SHARE_BPS / 100}% / ${PARAMS.VAULT_SHARE_BPS / 100}%`,
+      body: t('stage3Body', {
+        poolEth: formatEth(GRAD_POOL_ETH),
+        poolTokens: formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale),
+        vaultEth: formatEth(GRAD_VAULT_ETH),
+      }),
+    },
+    {
+      title: t('stage4Title'),
+      meta: t('stage4Badge'),
+      body: t('stage4Body'),
+    },
+  ];
 
-      {/* Mobile horizontal quick-jump pills */}
-      <nav aria-label={t('quickLinksAria')} className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+  const healthStates = [
+    {
+      name: t('statePreBond'),
+      body: t('statePreBondBody', { days: PARAMS.EXPIRY_DAYS }),
+    },
+    {
+      name: t('stateHealthy', { days: PARAMS.GRACE_DAYS }),
+      body: t('stateHealthyBody', { days: PARAMS.GRACE_DAYS }),
+    },
+    {
+      name: t('stateWatch', { days: PARAMS.WATCH_DAYS }),
+      body: t('stateWatchBody', {
+        windowDays: PARAMS.HEALTH_WINDOW_DAYS,
+        volPct: PARAMS.LOW_VOLUME_BPS / 100,
+        traders: PARAMS.LOW_TRADERS,
+      }),
+    },
+    {
+      name: t('stateWarning', { days: PARAMS.WARNING_DAYS }),
+      body: t('stateWarningBody', { watchDays: PARAMS.WATCH_DAYS }),
+    },
+    {
+      name: t('stateRecovery'),
+      body: t('stateRecoveryBody', {
+        recoveryDays: PARAMS.RECOVERY_DAYS,
+        topUpPct: PARAMS.TOPUP_RECOVER_BPS / 100,
+      }),
+    },
+    {
+      name: t('stateWindDown'),
+      body: t('stateWindDownBody', { sweepDays: PARAMS.EXPIRED_UNCLAIMED_DAYS }),
+    },
+  ];
+
+  return (
+    <div className="mx-auto max-w-[1120px] py-2 pb-12">
+      {/* Mobile quick jump bar — clean horizontal docs tabs */}
+      <nav
+        aria-label={t('quickLinksAria')}
+        className="mb-6 flex gap-4 overflow-x-auto border-b border-border pb-2.5 lg:hidden"
+      >
         {sections.map((s) => (
           <a
             key={s.id}
             href={`#${s.id}`}
-            className="inline-flex min-h-[44px] shrink-0 items-center rounded-md border border-border bg-surface px-3 text-xs font-semibold text-text transition-colors hover:bg-surface-2"
+            className="inline-flex min-h-[36px] shrink-0 items-center text-xs font-medium text-muted transition-colors hover:text-text"
           >
             {s.short}
           </a>
         ))}
       </nav>
 
-      {/* 2-Column FeedLoop Layout: Sticky TOC + Documentation Stream */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <aside className="hidden lg:col-span-3 lg:block">
-          <div className="sticky top-[76px] flex flex-col gap-3">
-            <Card className="flex flex-col gap-1.5">
-              <p className="px-2 pb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
-                {t('tocHeading')}
-              </p>
-              <nav aria-label={t('tocAria')} className="flex flex-col gap-0.5">
-                {sections.map((s) => (
-                  <a
-                    key={s.id}
-                    href={`#${s.id}`}
-                    className="inline-flex min-h-[40px] items-center rounded-sm px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
-                  >
-                    {s.label}
-                  </a>
-                ))}
-              </nav>
-            </Card>
+      {/* Standard 2-Column Documentation Layout: Minimal Left TOC + Prose Article */}
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[236px_minmax(0,1fr)] lg:gap-14">
+        <aside className="hidden lg:block">
+          <div className="sticky top-[80px] flex flex-col">
+            <p className="mb-3 text-xs font-semibold text-text">{t('tocHeading')}</p>
+            <nav aria-label={t('tocAria')} className="flex flex-col border-l border-border">
+              {sections.map((s) => (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  className="-ml-px inline-flex min-h-[34px] items-center border-l border-transparent py-1.5 pl-3.5 text-[13.5px] text-muted transition-colors hover:border-text/50 hover:text-text"
+                >
+                  {s.label}
+                </a>
+              ))}
+            </nav>
 
-            <Card className="flex flex-col gap-2 bg-surface-2">
-              <p className="text-xs font-bold text-text">{t('riskHeading')}</p>
-              <p className="text-xs leading-relaxed text-muted">{tDisclosure('trade')}</p>
-            </Card>
+            <div className="mt-6 flex flex-col gap-1 border-t border-border pt-5 text-[13px]">
+              <Link
+                href={`/${locale}/help`}
+                className="inline-flex min-h-[32px] items-center text-muted transition-colors hover:text-text"
+              >
+                {t('quickSummaryCta')} →
+              </Link>
+              <Link
+                href={`/${locale}/create`}
+                className="inline-flex min-h-[32px] items-center text-muted transition-colors hover:text-text"
+              >
+                {t('launchCta')} →
+              </Link>
+            </div>
           </div>
         </aside>
 
-        {/* Main Content Column */}
-        <div className="flex flex-col gap-5 lg:col-span-9">
+        {/* Main Reading Column */}
+        <article className="min-w-0 max-w-[760px]">
+          {/* Clean Standard Documentation Header */}
+          <header className="border-b border-border pb-7">
+            <p className="font-mono text-xs text-muted">
+              {t('badgeVersion', { version: PARAMS.PARAMS_VERSION })} · {t('badgeImmutable')}
+            </p>
+            <h1 className="mt-2 font-display text-3xl font-bold leading-tight text-text sm:text-[34px]">
+              {t('heroTitle')}
+            </h1>
+            <p className="mt-3 text-[15.5px] leading-[1.7] text-muted">{t('heroSubtitle')}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-5 text-[13.5px] font-medium">
+              <Link href={`/${locale}/create`} className="text-text underline underline-offset-4">
+                {t('launchCta')} →
+              </Link>
+              <Link
+                href={`/${locale}/help`}
+                className="text-muted underline-offset-4 transition-colors hover:text-text hover:underline"
+              >
+                {t('quickSummaryCta')}
+              </Link>
+            </div>
+          </header>
+
           {/* 1. Protocol Overview */}
-          <Card id="overview" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-celadon font-mono text-xs font-extrabold text-ink">
-                01
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s1Title')}
-                </h2>
-                <p className="text-xs text-muted">{t('s1Subtitle')}</p>
-              </div>
-            </div>
+          <section id="overview" className="scroll-mt-24 pt-10">
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s1Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">{t('s1Subtitle')}</p>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-sm border border-border bg-surface-2 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-text">
-                    <Coins className="h-4 w-4 text-success-text" aria-hidden="true" />
-                    {t('stage1Title')}
-                  </span>
-                  <span className="rounded-pill bg-celadon px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
-                    ≥ {formatEth(PARAMS.MIN_SEED)} ETH
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stage1Body', { creationFee: formatEth(PARAMS.CREATION_FEE) })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-text">
-                    <TrendingUp className="h-4 w-4 text-danger-text" aria-hidden="true" />
-                    {t('stage2Title')}
-                  </span>
-                  <span className="rounded-pill bg-coral px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
-                    {t('stage2Badge', { gradEth: formatEth(PARAMS.GRAD_RAISE) })}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stage2Body', {
-                    curveTokens: formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale),
-                  })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-text">
-                    <Layers className="h-4 w-4 text-warning-text" aria-hidden="true" />
-                    {t('stage3Title')}
-                  </span>
-                  <span className="rounded-pill bg-sun px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
-                    {PARAMS.POOL_SHARE_BPS / 100}% / {PARAMS.VAULT_SHARE_BPS / 100}%
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stage3Body', {
-                    poolEth: formatEth(GRAD_POOL_ETH),
-                    poolTokens: formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale),
-                    vaultEth: formatEth(GRAD_VAULT_ETH),
-                  })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-text">
-                    <Vault className="h-4 w-4 text-text" aria-hidden="true" />
-                    {t('stage4Title')}
-                  </span>
-                  <span className="rounded-pill bg-ink px-2 py-0.5 font-mono text-[11px] font-bold text-cloud">
-                    {t('stage4Badge')}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted">{t('stage4Body')}</p>
-              </div>
-            </div>
-          </Card>
+            <ol className="mt-6 flex flex-col gap-5 border-l border-border pl-5">
+              {lifecycleStages.map((stage) => (
+                <li key={stage.title} className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <h3 className="font-display text-[15.5px] font-semibold text-text">
+                      {stage.title}
+                    </h3>
+                    <span className="font-mono text-xs text-muted">{stage.meta}</span>
+                  </div>
+                  <p className="text-[14.5px] leading-[1.7] text-muted">{stage.body}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
 
           {/* 2. Supply & Allocation */}
-          <Card id="supply" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-coral font-mono text-xs font-extrabold text-ink">
-                02
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s2Title')}
-                </h2>
-                <p className="text-xs text-muted">{t('s2Subtitle')}</p>
-              </div>
-            </div>
+          <section id="supply" className="mt-12 scroll-mt-24 border-t border-border/70 pt-10">
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s2Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">{t('s2Subtitle')}</p>
 
-            <div>
+            <div className="mt-5">
               <div
-                className="flex h-3.5 w-full overflow-hidden rounded-pill border border-border bg-surface-2"
+                className="flex h-2 w-full overflow-hidden rounded-full bg-surface-2"
                 role="img"
                 aria-label={`${t('supplyCurve')} ${CURVE_PCT}%, ${t('supplyPool')} ${POOL_PCT}%, ${t('supplyCreator')} 0-${CREATOR_MAX_PCT}%`}
               >
@@ -367,77 +317,86 @@ export async function DocsView({ locale }: { locale: string }) {
                 <div className="bg-coral" style={{ width: `${POOL_PCT}%` }} />
                 <div className="bg-sun" style={{ width: `${CREATOR_MAX_PCT}%` }} />
               </div>
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <div className="flex items-center justify-between rounded-sm border border-border bg-surface-2 px-3 py-2 text-xs">
-                  <span className="flex items-center gap-2 font-medium text-text">
-                    <span className="h-2.5 w-2.5 rounded-full bg-celadon" aria-hidden="true" />
-                    {t('supplyCurve')}
-                  </span>
-                  <span className="font-mono font-bold text-text">
-                    {formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale)} ({CURVE_PCT}%)
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-sm border border-border bg-surface-2 px-3 py-2 text-xs">
-                  <span className="flex items-center gap-2 font-medium text-text">
-                    <span className="h-2.5 w-2.5 rounded-full bg-coral" aria-hidden="true" />
-                    {t('supplyPool')}
-                  </span>
-                  <span className="font-mono font-bold text-text">
-                    {formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale)} ({POOL_PCT}%)
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-sm border border-border bg-surface-2 px-3 py-2 text-xs">
-                  <span className="flex items-center gap-2 font-medium text-text">
-                    <span className="h-2.5 w-2.5 rounded-full bg-sun" aria-hidden="true" />
-                    {t('supplyCreator')}
-                  </span>
-                  <span className="font-mono font-bold text-text">
-                    0 – {CREATOR_MAX_PCT}% (0–
-                    {formatTokenCompact(PARAMS.CREATOR_MAX_ALLOC, uiLocale)})
-                  </span>
-                </div>
+
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-[13.5px]">
+                  <tbody className="divide-y divide-border/70">
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-text">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-celadon" aria-hidden="true" />
+                          {t('supplyCurve')}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right font-mono text-[13px] tabular-nums text-text">
+                        {formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale)} ({CURVE_PCT}%)
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-text">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-coral" aria-hidden="true" />
+                          {t('supplyPool')}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right font-mono text-[13px] tabular-nums text-text">
+                        {formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale)} ({POOL_PCT}%)
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-text">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-sun" aria-hidden="true" />
+                          {t('supplyCreator')}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right font-mono text-[13px] tabular-nums text-text">
+                        0 – {CREATOR_MAX_PCT}% (0–
+                        {formatTokenCompact(PARAMS.CREATOR_MAX_ALLOC, uiLocale)})
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            <ul className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted">
+            <ul className="mt-5 list-disc space-y-2 pl-5 text-[14.5px] leading-[1.7] text-muted">
               <li>
-                <strong className="text-text">{t('s2Bullet1Title')}</strong>{' '}
+                <strong className="font-semibold text-text">{t('s2Bullet1Title')}</strong>{' '}
                 {t('s2Bullet1Body', {
                   noCreatorSupply: formatTokenCompact(NO_CREATOR_SUPPLY, uiLocale),
                   maxAlloc: formatTokenCompact(PARAMS.CREATOR_MAX_ALLOC, uiLocale),
                 })}
               </li>
               <li>
-                <strong className="text-text">{t('s2Bullet2Title')}</strong>{' '}
+                <strong className="font-semibold text-text">{t('s2Bullet2Title')}</strong>{' '}
                 {t('s2Bullet2Body', {
                   maxPct: CREATOR_MAX_PCT,
                   days: PARAMS.VESTING_DURATION_DAYS,
                 })}
               </li>
               <li>
-                <strong className="text-text">{t('s2Bullet3Title')}</strong> {t('s2Bullet3Body')}
+                <strong className="font-semibold text-text">{t('s2Bullet3Title')}</strong>{' '}
+                {t('s2Bullet3Body')}
               </li>
             </ul>
-          </Card>
+          </section>
 
           {/* 3. Bonding Curve & Launch Guards */}
-          <Card id="bonding-curve" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-sun font-mono text-xs font-extrabold text-ink">
-                03
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s3Title')}
-                </h2>
-                <p className="text-xs text-muted">{t('s3Subtitle')}</p>
-              </div>
-            </div>
+          <section
+            id="bonding-curve"
+            className="mt-12 scroll-mt-24 border-t border-border/70 pt-10"
+          >
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s3Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">{t('s3Subtitle')}</p>
 
-            <div className="rounded-sm border border-border bg-surface-2 p-3.5 font-mono text-xs text-text">
-              <p className="font-bold">{t('curveFormulaTitle')}</p>
-              <p className="mt-1">(X₀ + ethReserve) × (Y₀ − tokensSold) = K</p>
-              <p className="mt-1 text-muted">
+            <pre
+              tabIndex={0}
+              className="mt-5 overflow-x-auto rounded-md border border-border bg-surface px-4 py-3.5 font-mono text-[13px] leading-relaxed text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <code>
+                {`// ${t('curveFormulaTitle')}\n`}
+                {`(X₀ + ethReserve) × (Y₀ − tokensSold) = K\n\n`}
                 {t('curveFormulaMeta', {
                   x0: formatEth(PARAMS.X0),
                   y0: formatTokenCompact(PARAMS.Y0, uiLocale),
@@ -445,186 +404,180 @@ export async function DocsView({ locale }: { locale: string }) {
                   endPrice: formatTinyPriceEth(CURVE_END_PRICE),
                   mult: CURVE_PRICE_MULTIPLE,
                 })}
-              </p>
+              </code>
+            </pre>
+
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full text-left text-[13.5px]">
+                <tbody className="divide-y divide-border/70">
+                  <tr>
+                    <td className="whitespace-nowrap py-3 pr-4 font-medium text-text">
+                      {t('earlyFeeCardTitle')}
+                    </td>
+                    <td className="whitespace-nowrap py-3 pr-4 font-mono text-[13px] tabular-nums text-text">
+                      {formatBpsPercent(PARAMS.EARLY_FEE_START_BPS, 0)} →{' '}
+                      {formatBpsPercent(PARAMS.FEE_BPS, 0)}
+                    </td>
+                    <td className="py-3 text-muted">
+                      {t('earlyFeeCardBody', {
+                        seconds: PARAMS.EARLY_DURATION,
+                        minutes: PARAMS.EARLY_DURATION / 60,
+                        baseFee: formatBpsPercent(PARAMS.FEE_BPS, 0),
+                      })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="whitespace-nowrap py-3 pr-4 font-medium text-text">
+                      {t('walletCapCardTitle')}
+                    </td>
+                    <td className="whitespace-nowrap py-3 pr-4 font-mono text-[13px] tabular-nums text-text">
+                      {PARAMS.WALLET_CAP_EARLY_BPS / 100}% → {PARAMS.WALLET_CAP_BPS / 100}%
+                    </td>
+                    <td className="py-3 text-muted">
+                      {t('walletCapCardBody', {
+                        earlyPct: PARAMS.WALLET_CAP_EARLY_BPS / 100,
+                        minutes: PARAMS.EARLY_CAP_WINDOW / 60,
+                        stdPct: PARAMS.WALLET_CAP_BPS / 100,
+                      })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="whitespace-nowrap py-3 pr-4 font-medium text-text">
+                      {t('expiryCardTitle')}
+                    </td>
+                    <td className="whitespace-nowrap py-3 pr-4 font-mono text-[13px] tabular-nums text-text">
+                      {t('expiryCardVal', { days: PARAMS.EXPIRY_DAYS })}
+                    </td>
+                    <td className="py-3 text-muted">
+                      {t('expiryCardBody', { days: PARAMS.EXPIRY_DAYS })}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-sm border border-border bg-surface p-3">
-                <p className="text-xs font-semibold text-muted">{t('earlyFeeCardTitle')}</p>
-                <p className="mt-1 font-mono text-base font-extrabold text-text">
-                  {formatBpsPercent(PARAMS.EARLY_FEE_START_BPS, 0)} →{' '}
-                  {formatBpsPercent(PARAMS.FEE_BPS, 0)}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  {t('earlyFeeCardBody', {
-                    seconds: PARAMS.EARLY_DURATION,
-                    minutes: PARAMS.EARLY_DURATION / 60,
-                    baseFee: formatBpsPercent(PARAMS.FEE_BPS, 0),
-                  })}
-                </p>
-              </div>
-              <div className="rounded-sm border border-border bg-surface p-3">
-                <p className="text-xs font-semibold text-muted">{t('walletCapCardTitle')}</p>
-                <p className="mt-1 font-mono text-base font-extrabold text-text">
-                  {PARAMS.WALLET_CAP_EARLY_BPS / 100}% → {PARAMS.WALLET_CAP_BPS / 100}%
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  {t('walletCapCardBody', {
-                    earlyPct: PARAMS.WALLET_CAP_EARLY_BPS / 100,
-                    minutes: PARAMS.EARLY_CAP_WINDOW / 60,
-                    stdPct: PARAMS.WALLET_CAP_BPS / 100,
-                  })}
-                </p>
-              </div>
-              <div className="rounded-sm border border-border bg-surface p-3">
-                <p className="text-xs font-semibold text-muted">{t('expiryCardTitle')}</p>
-                <p className="mt-1 font-mono text-base font-extrabold text-text">
-                  {t('expiryCardVal', { days: PARAMS.EXPIRY_DAYS })}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  {t('expiryCardBody', { days: PARAMS.EXPIRY_DAYS })}
-                </p>
-              </div>
+            <div className="mt-6">
+              <EarlyFeeInspector uiLocale={uiLocale} />
             </div>
-
-            <EarlyFeeInspector uiLocale={uiLocale} />
-          </Card>
+          </section>
 
           {/* 4. Graduation & Official Pool */}
-          <Card id="graduation-pool" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-ink font-mono text-xs font-extrabold text-cloud">
-                04
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s4Title')}
-                </h2>
-                <p className="text-xs text-muted">{t('s4Subtitle')}</p>
-              </div>
-            </div>
-
-            <p className="text-sm leading-relaxed text-muted">
+          <section
+            id="graduation-pool"
+            className="mt-12 scroll-mt-24 border-t border-border/70 pt-10"
+          >
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s4Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">{t('s4Subtitle')}</p>
+            <p className="mt-4 text-[14.5px] leading-[1.7] text-muted">
               {t('s4Intro', {
                 curveTokens: formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale),
                 gradEth: formatEth(PARAMS.GRAD_RAISE),
               })}
             </p>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-sm border border-border bg-surface-2 p-3.5">
-                <p className="font-mono text-xs font-bold uppercase text-text">
+            <div className="mt-5 flex flex-col gap-4 border-l border-border pl-5">
+              <div>
+                <h3 className="font-mono text-[13.5px] font-semibold text-text">
                   {t('s4PoolCardTitle', {
                     poolPct: PARAMS.POOL_SHARE_BPS / 100,
                     poolEth: formatEth(GRAD_POOL_ETH),
                   })}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                </h3>
+                <p className="mt-1 text-[14.5px] leading-[1.7] text-muted">
                   {t('s4PoolCardBody', {
                     poolTokens: formatTokenCompact(PARAMS.POOL_TOKENS, uiLocale),
                     poolPrice: formatTinyPriceEth(GRAD_POOL_PRICE),
                   })}
                 </p>
               </div>
-              <div className="rounded-sm border border-border bg-surface-2 p-3.5">
-                <p className="font-mono text-xs font-bold uppercase text-text">
+              <div>
+                <h3 className="font-mono text-[13.5px] font-semibold text-text">
                   {t('s4VaultCardTitle', {
                     vaultPct: PARAMS.VAULT_SHARE_BPS / 100,
                     vaultEth: formatEth(GRAD_VAULT_ETH),
                   })}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                </h3>
+                <p className="mt-1 text-[14.5px] leading-[1.7] text-muted">
                   {t('s4VaultCardBody', { seconds: PARAMS.EARLY_DURATION })}
                 </p>
               </div>
             </div>
-          </Card>
+          </section>
 
           {/* 5. Floor Vault & Interactive Simulator */}
-          <Card id="floor-vault" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-celadon font-mono text-xs font-extrabold text-ink">
-                05
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s5Title')}
-                </h2>
-                <p className="text-xs text-muted">{tFloor('title')}</p>
-              </div>
-            </div>
+          <section id="floor-vault" className="mt-12 scroll-mt-24 border-t border-border/70 pt-10">
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s5Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">{tFloor('title')}</p>
 
-            <div className="rounded-sm border border-border bg-surface-2 p-3.5 font-mono text-xs text-text">
-              <p className="font-bold">{t('floorFormulaTitle')}</p>
-              <p className="mt-1">
-                F = vaultETH / max(circulatingSupply,{' '}
-                {formatTokenCompact(PARAMS.FLOOR_MIN_DENOM, uiLocale)})
-              </p>
-              <p className="mt-1 text-muted">
+            <pre
+              tabIndex={0}
+              className="mt-5 overflow-x-auto rounded-md border border-border bg-surface px-4 py-3.5 font-mono text-[13px] leading-relaxed text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <code>
+                {`// ${t('floorFormulaTitle')}\n`}
+                {`F = vaultETH / max(circulatingSupply, ${formatTokenCompact(PARAMS.FLOOR_MIN_DENOM, uiLocale)})\n\n`}
                 {t('floorFormulaMeta', { redeemPct: PARAMS.REDEEM_FEE_BPS / 100 })}
-              </p>
+              </code>
+            </pre>
+
+            <div className="mt-6">
+              <FloorVaultSimulator uiLocale={uiLocale} />
             </div>
 
-            <FloorVaultSimulator uiLocale={uiLocale} />
+            <ul className="mt-6 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.7] text-muted">
+              <li>
+                <strong className="font-semibold text-text">
+                  {t('floorRule1Title', { pct: PARAMS.REDEEM_FEE_BPS / 100 })}:
+                </strong>{' '}
+                {t('floorRule1Body', { pct: PARAMS.REDEEM_FEE_BPS / 100 })}
+              </li>
+              <li>
+                <strong className="font-semibold text-text">
+                  {t('floorRule2Title', { hours: PARAMS.REDEEM_HOLD / 3600 })}:
+                </strong>{' '}
+                {t('floorRule2Body', { hours: PARAMS.REDEEM_HOLD / 3600 })}
+              </li>
+              <li>
+                <strong className="font-semibold text-text">
+                  {t('floorRule3Title', { pct: PARAMS.REDEEM_DAILY_CAP_BPS / 100 })}:
+                </strong>{' '}
+                {t('floorRule3Body', { pct: PARAMS.REDEEM_DAILY_CAP_BPS / 100 })}
+              </li>
+            </ul>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-sm border border-border bg-surface p-3 text-xs">
-                <p className="font-bold text-text">
-                  {t('floorRule1Title', { pct: PARAMS.REDEEM_FEE_BPS / 100 })}
-                </p>
-                <p className="mt-1 text-muted">
-                  {t('floorRule1Body', { pct: PARAMS.REDEEM_FEE_BPS / 100 })}
-                </p>
-              </div>
-              <div className="rounded-sm border border-border bg-surface p-3 text-xs">
-                <p className="font-bold text-text">
-                  {t('floorRule2Title', { hours: PARAMS.REDEEM_HOLD / 3600 })}
-                </p>
-                <p className="mt-1 text-muted">
-                  {t('floorRule2Body', { hours: PARAMS.REDEEM_HOLD / 3600 })}
-                </p>
-              </div>
-              <div className="rounded-sm border border-border bg-surface p-3 text-xs">
-                <p className="font-bold text-text">
-                  {t('floorRule3Title', { pct: PARAMS.REDEEM_DAILY_CAP_BPS / 100 })}
-                </p>
-                <p className="mt-1 text-muted">
-                  {t('floorRule3Body', { pct: PARAMS.REDEEM_DAILY_CAP_BPS / 100 })}
-                </p>
-              </div>
-            </div>
-
-            <p className="rounded-sm border border-border bg-surface-2 px-3 py-2 text-xs text-muted">
+            <blockquote className="mt-5 border-l-2 border-primary bg-surface/60 px-4 py-3 text-[13.5px] leading-relaxed text-muted">
               {tFloor('explainer')}
-            </p>
-          </Card>
+            </blockquote>
+          </section>
 
           {/* 6. Fees, Holder Rewards & Retention-Scaled Creator Pay */}
-          <Card id="fees-retention" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-coral font-mono text-xs font-extrabold text-ink">
-                06
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s6Title')}
-                </h2>
-                <p className="text-xs text-muted">
-                  {t('s6Subtitle', { baseFee: formatBpsPercent(PARAMS.FEE_BPS, 1) })}
-                </p>
-              </div>
+          <section
+            id="fees-retention"
+            className="mt-12 scroll-mt-24 border-t border-border/70 pt-10"
+          >
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s6Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">
+              {t('s6Subtitle', { baseFee: formatBpsPercent(PARAMS.FEE_BPS, 1) })}
+            </p>
+
+            <div className="mt-6">
+              <RetentionFeeSimulator />
             </div>
 
-            <RetentionFeeSimulator />
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-sm border border-border bg-surface p-3 text-xs leading-relaxed text-muted">
-                <p className="font-bold text-text">{t('holderRewardsTitle')}</p>
-                <p className="mt-1">{t('holderRewardsBody')}</p>
+            <div className="mt-6 space-y-4">
+              <div>
+                <h3 className="font-display text-[15.5px] font-semibold text-text">
+                  {t('holderRewardsTitle')}
+                </h3>
+                <p className="mt-1 text-[14.5px] leading-[1.7] text-muted">
+                  {t('holderRewardsBody')}
+                </p>
               </div>
-              <div className="rounded-sm border border-border bg-surface p-3 text-xs leading-relaxed text-muted">
-                <p className="font-bold text-text">{t('buybackOracleTitle')}</p>
-                <p className="mt-1">
+              <div>
+                <h3 className="font-display text-[15.5px] font-semibold text-text">
+                  {t('buybackOracleTitle')}
+                </h3>
+                <p className="mt-1 text-[14.5px] leading-[1.7] text-muted">
                   {t('buybackOracleBody', {
                     hours: PARAMS.BUYBACK_INTERVAL / 3600,
                     maxBps: PARAMS.BUYBACK_MAX_BPS / 100,
@@ -636,208 +589,138 @@ export async function DocsView({ locale }: { locale: string }) {
                 </p>
               </div>
             </div>
-          </Card>
+          </section>
 
-          {/* 7. Health States & Wind-Down */}
-          <Card id="lifecycle" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-sun font-mono text-xs font-extrabold text-ink">
-                07
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s7Title')}
-                </h2>
-                <p className="text-xs text-muted">{t('s7Subtitle')}</p>
-              </div>
-            </div>
+          {/* 7. Health State Machine & Automatic Wind-Down */}
+          <section id="lifecycle" className="mt-12 scroll-mt-24 border-t border-border/70 pt-10">
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s7Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">{t('s7Subtitle')}</p>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-sm border border-border bg-surface-2 p-3">
-                <Badge tone="info">{t('statePreBond')}</Badge>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('statePreBondBody', { days: PARAMS.EXPIRY_DAYS })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3">
-                <Badge tone="success">{t('stateHealthy', { days: PARAMS.GRACE_DAYS })}</Badge>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stateHealthyBody', { days: PARAMS.GRACE_DAYS })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3">
-                <Badge tone="warning">{t('stateWatch', { days: PARAMS.WATCH_DAYS })}</Badge>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stateWatchBody', {
-                    windowDays: PARAMS.HEALTH_WINDOW_DAYS,
-                    volPct: PARAMS.LOW_VOLUME_BPS / 100,
-                    traders: PARAMS.LOW_TRADERS,
-                  })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3">
-                <Badge tone="danger">{t('stateWarning', { days: PARAMS.WARNING_DAYS })}</Badge>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stateWarningBody', { watchDays: PARAMS.WATCH_DAYS })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3">
-                <Badge
-                  tone="neutral"
-                  icon={<Activity className="h-3.5 w-3.5" aria-hidden="true" />}
-                >
-                  {t('stateRecovery')}
-                </Badge>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stateRecoveryBody', {
-                    recoveryDays: PARAMS.RECOVERY_DAYS,
-                    topUpPct: PARAMS.TOPUP_RECOVER_BPS / 100,
-                  })}
-                </p>
-              </div>
-
-              <div className="rounded-sm border border-border bg-surface-2 p-3">
-                <Badge tone="danger">{t('stateWindDown')}</Badge>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {t('stateWindDownBody', { sweepDays: PARAMS.EXPIRED_UNCLAIMED_DAYS })}
-                </p>
-              </div>
-            </div>
-          </Card>
-
-          {/* 8. Trust Score (trust-v1) */}
-          <Card id="trust-score" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-celadon font-mono text-xs font-extrabold text-ink">
-                08
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s8Title')}
-                </h2>
-                <p className="text-xs text-muted">{t('s8Subtitle')}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {trustComponents.map((comp) => (
-                <div
-                  key={comp.name}
-                  className="flex flex-col gap-1.5 rounded-sm border border-border bg-surface-2 p-3"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-text">{comp.name}</span>
-                    <span className="font-mono font-extrabold text-text">
-                      {t('ptsSuffix', { pts: comp.points })}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-pill bg-surface">
-                    <div
-                      className={`h-full ${comp.color}`}
-                      style={{ width: `${(comp.points / 25) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {GRADE_BANDS.map((band) => (
-                <div
-                  key={band.grade}
-                  className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface-2 px-2.5 py-1.5 text-xs"
-                >
-                  <span
-                    className={`inline-flex h-5 w-5 items-center justify-center rounded-sm font-mono text-xs font-extrabold ${band.tone}`}
-                  >
-                    {band.grade}
-                  </span>
-                  <span className="font-mono font-medium text-text">{band.range}</span>
-                </div>
-              ))}
-            </div>
-
-            <p className="rounded-sm border border-border bg-surface-2 px-3 py-2 text-xs text-muted">
-              {tTrust('disclaimer')}
-            </p>
-          </Card>
-
-          {/* 9. Security Boundaries & Live Parameter Reference */}
-          <Card id="security-params" className="scroll-mt-20 flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-ink font-mono text-xs font-extrabold text-cloud">
-                09
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-text md:text-xl">
-                  {t('s9Title')}
-                </h2>
-                <p className="text-xs text-muted">
-                  {t('s9Subtitle', { version: PARAMS.PARAMS_VERSION })}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-sm border border-border bg-surface-2 p-3 text-xs">
-                <p className="flex items-center gap-1.5 font-bold text-text">
-                  <Lock className="h-3.5 w-3.5 text-success-text" aria-hidden="true" />
-                  {t('secCard1Title')}
-                </p>
-                <p className="mt-1 text-muted">{t('secCard1Body')}</p>
-              </div>
-              <div className="rounded-sm border border-border bg-surface-2 p-3 text-xs">
-                <p className="flex items-center gap-1.5 font-bold text-text">
-                  <ShieldCheck className="h-3.5 w-3.5 text-success-text" aria-hidden="true" />
-                  {t('secCard2Title')}
-                </p>
-                <p className="mt-1 text-muted">{t('secCard2Body')}</p>
-              </div>
-              <div className="rounded-sm border border-border bg-surface-2 p-3 text-xs">
-                <p className="flex items-center gap-1.5 font-bold text-text">
-                  <Scale className="h-3.5 w-3.5 text-warning-text" aria-hidden="true" />
-                  {t('secCard3Title', { hours: PARAMS.TIMELOCK_DELAY / 3600 })}
-                </p>
-                <p className="mt-1 text-muted">
-                  {t('secCard3Body', { hours: PARAMS.TIMELOCK_DELAY / 3600 })}
-                </p>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto rounded-sm border border-border">
-              <table className="w-full min-w-[560px] text-left text-xs">
-                <thead className="border-b border-border bg-surface-2 text-muted">
-                  <tr>
-                    <th className="px-3 py-2.5 font-semibold">{t('colCategory')}</th>
-                    <th className="px-3 py-2.5 font-semibold">{t('colParameter')}</th>
-                    <th className="px-3 py-2.5 font-semibold">{t('colLiveValue')}</th>
-                    <th className="px-3 py-2.5 font-semibold">{t('colMechanism')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-surface">
-                  {paramRows.map((row) => (
-                    <tr key={row.key}>
-                      <td className="whitespace-nowrap px-3 py-2 font-semibold text-muted">
-                        {row.group}
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full text-left text-[13.5px]">
+                <tbody className="divide-y divide-border/70">
+                  {healthStates.map((row) => (
+                    <tr key={row.name}>
+                      <td className="whitespace-nowrap py-3 pr-5 align-top font-mono text-[13px] font-medium text-text">
+                        {row.name}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-text">
-                        {row.key}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 font-mono font-bold tabular-nums text-text">
-                        {row.value}
-                      </td>
-                      <td className="px-3 py-2 text-muted">{row.note}</td>
+                      <td className="py-3 leading-relaxed text-muted">{row.body}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </Card>
-        </div>
+          </section>
+
+          {/* 8. Trust Score (trust-v1) */}
+          <section id="trust-score" className="mt-12 scroll-mt-24 border-t border-border/70 pt-10">
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s8Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">{t('s8Subtitle')}</p>
+
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full text-left text-[13.5px]">
+                <tbody className="divide-y divide-border/70">
+                  {trustComponents.map((comp) => (
+                    <tr key={comp.name}>
+                      <td className="py-2.5 pr-4 text-text">{comp.name}</td>
+                      <td className="w-28 py-2.5 pr-4">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                          <div
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${(comp.points / 25) * 100}%` }}
+                          />
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 text-right font-mono text-[13px] tabular-nums text-text">
+                        {t('ptsSuffix', { pts: comp.points })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {GRADE_BANDS.map((band) => (
+                <div
+                  key={band.grade}
+                  className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-2.5 py-1 text-xs"
+                >
+                  <span
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-sm font-mono text-xs font-semibold ${band.tone}`}
+                  >
+                    {band.grade}
+                  </span>
+                  <span className="font-mono text-muted">{band.range}</span>
+                </div>
+              ))}
+            </div>
+
+            <blockquote className="mt-5 border-l-2 border-border bg-surface/60 px-4 py-3 text-[13.5px] leading-relaxed text-muted">
+              {tTrust('disclaimer')}
+            </blockquote>
+          </section>
+
+          {/* 9. Security Boundaries & Live Parameter Reference */}
+          <section
+            id="security-params"
+            className="mt-12 scroll-mt-24 border-t border-border/70 pt-10"
+          >
+            <h2 className="font-display text-[22px] font-semibold text-text">{t('s9Title')}</h2>
+            <p className="mt-2 text-[15px] leading-[1.7] text-muted">
+              {t('s9Subtitle', { version: PARAMS.PARAMS_VERSION })}
+            </p>
+
+            <ul className="mt-5 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.7] text-muted">
+              <li>
+                <strong className="font-semibold text-text">{t('secCard1Title')}:</strong>{' '}
+                {t('secCard1Body')}
+              </li>
+              <li>
+                <strong className="font-semibold text-text">{t('secCard2Title')}:</strong>{' '}
+                {t('secCard2Body')}
+              </li>
+              <li>
+                <strong className="font-semibold text-text">
+                  {t('secCard3Title', { hours: PARAMS.TIMELOCK_DELAY / 3600 })}:
+                </strong>{' '}
+                {t('secCard3Body', { hours: PARAMS.TIMELOCK_DELAY / 3600 })}
+              </li>
+            </ul>
+
+            <div className="mt-6 overflow-x-auto rounded-md border border-border">
+              <table className="w-full min-w-[560px] text-left text-[13px]">
+                <thead className="border-b border-border bg-surface text-xs text-muted">
+                  <tr>
+                    <th className="px-3.5 py-2.5 font-medium">{t('colCategory')}</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t('colParameter')}</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t('colLiveValue')}</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t('colMechanism')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70 bg-bg">
+                  {paramRows.map((row) => (
+                    <tr key={row.key} className="transition-colors hover:bg-surface/60">
+                      <td className="whitespace-nowrap px-3.5 py-2.5 text-muted">{row.group}</td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs text-text">
+                        {row.key}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs font-medium tabular-nums text-text">
+                        {row.value}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-muted">{row.note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <blockquote className="mt-8 border-l-2 border-warning bg-surface/60 px-4 py-3 text-[13.5px] leading-relaxed text-muted">
+              <strong className="font-semibold text-text">{t('riskHeading')}:</strong>{' '}
+              {tDisclosure('trade')}
+            </blockquote>
+          </section>
+        </article>
       </div>
     </div>
   );

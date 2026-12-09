@@ -33,9 +33,15 @@ const preset = {
         slate: '#5B6578',
       },
       fontFamily: {
-        display: ['var(--font-sora)', 'Sora', 'Pretendard', 'sans-serif'],
-        sans: ['var(--font-inter)', 'Inter', 'Pretendard', 'system-ui', 'sans-serif'],
-        mono: ['var(--font-jetbrains-mono)', 'JetBrains Mono', 'ui-monospace', 'monospace'],
+        display: [
+          'var(--font-display)',
+          'Instrument Sans',
+          'Pretendard',
+          'system-ui',
+          'sans-serif',
+        ],
+        sans: ['var(--font-sans)', 'Geist', 'Pretendard', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', 'IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
       borderRadius: {
         sm: '8px',

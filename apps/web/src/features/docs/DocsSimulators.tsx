@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Flame, Sliders, Vault } from 'lucide-react';
 import { PARAMS } from '@funongiwa/config';
 import {
   creatorShareBps,
@@ -16,7 +15,6 @@ import {
   quoteFloorRedeem,
 } from '@funongiwa/sdk/math';
 import {
-  Badge,
   Button,
   formatBpsPercent,
   formatEth,
@@ -47,16 +45,14 @@ export function EarlyFeeInspector({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
   }, [elapsedSec]);
 
   return (
-    <div className="rounded-sm border border-border bg-surface-2 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text">
-          <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('earlyInspectorTitle')}
-        </span>
-        <span className="font-mono text-xs font-semibold text-muted">
+    <div className="rounded-md border border-border bg-surface p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-display text-sm font-semibold text-text">{t('earlyInspectorTitle')}</p>
+        <span className="font-mono text-xs text-muted">
           {t('earlyInspectorTime', { seconds: elapsedSec })}
         </span>
       </div>
+
       <div className="mt-3">
         <label htmlFor="docs-elapsed-slider" className="sr-only">
           {t('earlySliderAria')}
@@ -69,7 +65,7 @@ export function EarlyFeeInspector({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
           step={15}
           value={elapsedSec}
           onChange={(e) => setElapsedSec(Number(e.target.value))}
-          className="h-6 w-full cursor-pointer accent-text"
+          className="h-6 w-full cursor-pointer accent-primary"
         />
         <div className="flex justify-between font-mono text-[11px] text-muted">
           <span>{t('earlyAxisStart')}</span>
@@ -77,32 +73,33 @@ export function EarlyFeeInspector({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
           <span>{t('earlyAxisEnd', { seconds: PARAMS.EARLY_CAP_WINDOW })}</span>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="text-[11px] text-muted">{t('earlyMetricFee')}</p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text">
+
+      <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-border/70 pt-4 sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-muted">{t('earlyMetricFee')}</dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatBpsPercent(earlyFeeSim.totalFeeBps, 2)}
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="text-[11px] text-muted">{t('earlyMetricExcess')}</p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-success-text">
+        <div>
+          <dt className="text-xs text-muted">{t('earlyMetricExcess')}</dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-success-text">
             +{formatBpsPercent(earlyFeeSim.excessFeeBps, 2)}
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="text-[11px] text-muted">{t('earlyMetricCap')}</p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text">
+        <div>
+          <dt className="text-xs text-muted">{t('earlyMetricCap')}</dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatTokenCompact(earlyFeeSim.walletCap, uiLocale)}
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="text-[11px] text-muted">{t('earlyMetricOut')}</p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text">
+        <div>
+          <dt className="text-xs text-muted">{t('earlyMetricOut')}</dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatTokenCompact(earlyFeeSim.quote.tokensOut, uiLocale)}
-          </p>
+          </dd>
         </div>
-      </div>
+      </dl>
     </div>
   );
 }
@@ -154,13 +151,12 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
   }, [seedTenths, burnPct]);
 
   return (
-    <div data-testid="floor-simulator" className="rounded-sm border border-border bg-surface-2 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text">
-          <Vault className="h-4 w-4" aria-hidden="true" />
-          {t('floorSimTitle')}
+    <div data-testid="floor-simulator" className="rounded-md border border-border bg-surface p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-display text-sm font-semibold text-text">{t('floorSimTitle')}</p>
+        <span className="font-mono text-xs text-muted">
+          {t('floorSimTier', { tier: floorSim.tier.toUpperCase() })}
         </span>
-        <Badge tone="info">{t('floorSimTier', { tier: floorSim.tier.toUpperCase() })}</Badge>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -182,10 +178,10 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <div className="flex items-center justify-between text-xs">
-            <label htmlFor="docs-seed-slider" className="font-semibold text-text">
+            <label htmlFor="docs-seed-slider" className="font-medium text-text">
               {t('seedSliderLabel')}
             </label>
-            <span className="font-mono font-bold tabular-nums text-text">
+            <span className="font-mono font-medium tabular-nums text-text">
               {(seedTenths / 10).toFixed(1)} ETH
             </span>
           </div>
@@ -197,7 +193,7 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
             step={1}
             value={seedTenths}
             onChange={(e) => setSeedTenths(Number(e.target.value))}
-            className="mt-1.5 h-6 w-full cursor-pointer accent-text"
+            className="mt-1.5 h-6 w-full cursor-pointer accent-primary"
           />
           <div className="flex justify-between font-mono text-[11px] text-muted">
             <span>{formatEth(PARAMS.MIN_SEED)} ETH</span>
@@ -208,10 +204,10 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
 
         <div>
           <div className="flex items-center justify-between text-xs">
-            <label htmlFor="docs-burn-slider" className="font-semibold text-text">
+            <label htmlFor="docs-burn-slider" className="font-medium text-text">
               {t('burnSliderLabel')}
             </label>
-            <span className="font-mono font-bold tabular-nums text-text">{burnPct}%</span>
+            <span className="font-mono font-medium tabular-nums text-text">{burnPct}%</span>
           </div>
           <input
             id="docs-burn-slider"
@@ -221,7 +217,7 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
             step={5}
             value={burnPct}
             onChange={(e) => setBurnPct(Number(e.target.value))}
-            className="mt-1.5 h-6 w-full cursor-pointer accent-text"
+            className="mt-1.5 h-6 w-full cursor-pointer accent-primary"
           />
           <div className="flex justify-between font-mono text-[11px] text-muted">
             <span>0% ({formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale)})</span>
@@ -231,50 +227,50 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-sm border border-border bg-surface p-3">
-          <p className="text-[11px] text-muted">{t('metricVaultGrad')}</p>
-          <p
+      <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-border/70 pt-4 sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-muted">{t('metricVaultGrad')}</dt>
+          <dd
             data-testid="sim-vault-eth"
-            className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text"
+            className="mt-1 font-mono text-sm font-semibold tabular-nums text-text"
           >
             {formatEth(floorSim.vaultAtGrad)} ETH
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-3">
-          <p className="text-[11px] text-muted">{t('metricFloorPrice')}</p>
-          <p
+        <div>
+          <dt className="text-xs text-muted">{t('metricFloorPrice')}</dt>
+          <dd
             data-testid="sim-floor-price"
-            className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text"
+            className="mt-1 font-mono text-sm font-semibold tabular-nums text-text"
           >
             {formatTinyPriceEth(floorSim.floorWei)} ETH
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-3">
-          <p className="text-[11px] text-muted">{t('metricFloorRatio')}</p>
-          <p
+        <div>
+          <dt className="text-xs text-muted">{t('metricFloorRatio')}</dt>
+          <dd
             data-testid="sim-floor-ratio"
-            className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-success-text"
+            className="mt-1 font-mono text-sm font-semibold tabular-nums text-success-text"
           >
             {formatBpsPercent(floorSim.ratioBps, 1)}
-          </p>
+          </dd>
           {burnPct > 0 ? (
-            <p className="font-mono text-[10px] text-muted">
+            <dd className="font-mono text-[11px] text-muted">
               {t('metricBaseRatio', { ratio: formatBpsPercent(floorSim.gradRatioBps, 1) })}
-            </p>
+            </dd>
           ) : null}
         </div>
-        <div className="rounded-sm border border-border bg-surface p-3">
-          <p className="text-[11px] text-muted">
+        <div>
+          <dt className="text-xs text-muted">
             {t('metricDailyCap', { pct: PARAMS.REDEEM_DAILY_CAP_BPS / 100 })}
-          </p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text">
+          </dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatEth(floorSim.dailyCapEth)} ETH
-          </p>
+          </dd>
         </div>
-      </div>
+      </dl>
 
-      <div className="mt-3 rounded-sm border border-border bg-surface px-3 py-2.5 text-xs text-muted">
+      <p className="mt-4 border-t border-border/70 pt-3 text-xs leading-relaxed text-muted">
         {t('redeemExample', {
           sampleTokens: formatTokenCompact(SAMPLE_REDEEM_TOKENS, uiLocale),
           circTokens: formatTokenCompact(floorSim.circulating, uiLocale),
@@ -282,7 +278,7 @@ export function FloorVaultSimulator({ uiLocale }: { uiLocale: 'en' | 'ko' }) {
           redeemPct: PARAMS.REDEEM_FEE_BPS / 100,
           feeEth: formatEth(floorSim.redeemQuote.feeEth),
         })}
-      </div>
+      </p>
     </div>
   );
 }
@@ -313,13 +309,12 @@ export function RetentionFeeSimulator() {
   return (
     <div
       data-testid="retention-simulator"
-      className="rounded-sm border border-border bg-surface-2 p-4"
+      className="rounded-md border border-border bg-surface p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text">
-          <Flame className="h-4 w-4 text-danger-text" aria-hidden="true" />
+        <p className="font-display text-sm font-semibold text-text">
           {t('feeSimTitle', { baseFee: formatBpsPercent(PARAMS.FEE_BPS, 0) })}
-        </span>
+        </p>
         <div className="flex gap-1.5">
           <Button
             variant={feePhase === 'fixed' ? 'primary' : 'secondary'}
@@ -339,12 +334,12 @@ export function RetentionFeeSimulator() {
       </div>
 
       {feePhase === 'retention' ? (
-        <div className="mt-3">
+        <div className="mt-4">
           <div className="flex items-center justify-between text-xs">
-            <label htmlFor="docs-retention-slider" className="font-semibold text-text">
+            <label htmlFor="docs-retention-slider" className="font-medium text-text">
               {t('retentionSliderLabel')}
             </label>
-            <span className="font-mono font-bold tabular-nums text-text">{retentionPct}%</span>
+            <span className="font-mono font-medium tabular-nums text-text">{retentionPct}%</span>
           </div>
           <input
             id="docs-retention-slider"
@@ -354,7 +349,7 @@ export function RetentionFeeSimulator() {
             step={5}
             value={retentionPct}
             onChange={(e) => setRetentionPct(Number(e.target.value))}
-            className="mt-1.5 h-6 w-full cursor-pointer accent-text"
+            className="mt-1.5 h-6 w-full cursor-pointer accent-primary"
           />
           <div className="flex justify-between font-mono text-[11px] text-muted">
             <span>{t('retentionAxisMin', { pct: PARAMS.CREATOR_MIN_BPS / 100 })}</span>
@@ -363,7 +358,7 @@ export function RetentionFeeSimulator() {
           </div>
         </div>
       ) : (
-        <p className="mt-3 text-xs text-muted">
+        <p className="mt-3 text-xs leading-relaxed text-muted">
           {t('fixedWindowExplainer', {
             days: PARAMS.CREATOR_FIXED_DAYS,
             fixedPct: PARAMS.CREATOR_FIXED_BPS / 100,
@@ -373,7 +368,7 @@ export function RetentionFeeSimulator() {
       )}
 
       <div
-        className="mt-4 flex h-4 w-full overflow-hidden rounded-pill border border-border bg-surface"
+        className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-2"
         role="img"
         aria-label={`${t('splitCreator')} ${formatBpsPercent(feeSim.creatorBps, 1)}, ${t('splitHolders')} ${formatBpsPercent(feeSim.holdersBps, 1)}, ${t('splitFloor')} ${formatBpsPercent(feeSim.totalFloorBps, 1)}, ${t('splitBuyback')} ${formatBpsPercent(feeSim.buybackBps, 1)}, ${t('splitTreasury')} ${formatBpsPercent(feeSim.treasuryBps, 1)}`}
       >
@@ -384,64 +379,64 @@ export function RetentionFeeSimulator() {
         <div className="bg-slate" style={{ width: `${feeSim.treasuryBps / 100}%` }} />
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="flex items-center gap-1.5 text-[11px] text-muted">
+      <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border/70 pt-4 sm:grid-cols-5">
+        <div>
+          <dt className="flex items-center gap-1.5 text-xs text-muted">
             <span className="h-2 w-2 rounded-full bg-sun" aria-hidden="true" />
             {t('splitCreator')}
-          </p>
-          <p
+          </dt>
+          <dd
             data-testid="sim-creator-share"
-            className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text"
+            className="mt-1 font-mono text-sm font-semibold tabular-nums text-text"
           >
             {formatBpsPercent(feeSim.creatorBps, 1)}
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="flex items-center gap-1.5 text-[11px] text-muted">
+        <div>
+          <dt className="flex items-center gap-1.5 text-xs text-muted">
             <span className="h-2 w-2 rounded-full bg-celadon" aria-hidden="true" />
             {t('splitHolders')}
-          </p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text">
+          </dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatBpsPercent(feeSim.holdersBps, 1)}
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="flex items-center gap-1.5 text-[11px] text-muted">
+        <div>
+          <dt className="flex items-center gap-1.5 text-xs text-muted">
             <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
             {t('splitFloor')}
-          </p>
-          <p
+          </dt>
+          <dd
             data-testid="sim-floor-share"
-            className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-success-text"
+            className="mt-1 font-mono text-sm font-semibold tabular-nums text-success-text"
           >
             {formatBpsPercent(feeSim.totalFloorBps, 1)}
-          </p>
+          </dd>
           {feeSim.unearnedToVaultBps > 0 ? (
-            <p className="font-mono text-[10px] text-muted">
+            <dd className="font-mono text-[11px] text-muted">
               {t('splitRedirect', { pct: formatBpsPercent(feeSim.unearnedToVaultBps, 1) })}
-            </p>
+            </dd>
           ) : null}
         </div>
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="flex items-center gap-1.5 text-[11px] text-muted">
+        <div>
+          <dt className="flex items-center gap-1.5 text-xs text-muted">
             <span className="h-2 w-2 rounded-full bg-coral" aria-hidden="true" />
             {t('splitBuyback')}
-          </p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text">
+          </dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatBpsPercent(feeSim.buybackBps, 1)}
-          </p>
+          </dd>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-2.5">
-          <p className="flex items-center gap-1.5 text-[11px] text-muted">
+        <div>
+          <dt className="flex items-center gap-1.5 text-xs text-muted">
             <span className="h-2 w-2 rounded-full bg-slate" aria-hidden="true" />
             {t('splitTreasury')}
-          </p>
-          <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-text">
+          </dt>
+          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-text">
             {formatBpsPercent(feeSim.treasuryBps, 1)}
-          </p>
+          </dd>
         </div>
-      </div>
+      </dl>
     </div>
   );
 }

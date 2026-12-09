@@ -1,19 +1,12 @@
 import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { ArrowRight, BookOpen } from 'lucide-react';
 import { PARAMS } from '@funongiwa/config';
 import {
   estimatedGraduationFloorRatioBps,
   floorPriceWei,
   poolSpotPriceWei,
 } from '@funongiwa/sdk/math';
-import {
-  Card,
-  formatBpsPercent,
-  formatEth,
-  formatTinyPriceEth,
-  formatTokenCompact,
-} from '@funongiwa/ui';
+import { formatBpsPercent, formatEth, formatTinyPriceEth, formatTokenCompact } from '@funongiwa/ui';
 
 export default async function HelpPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -30,34 +23,23 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
   const starterRatioBps = estimatedGraduationFloorRatioBps(PARAMS.MIN_SEED);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <div className="tile-hero-pattern-ink rounded-lg border border-border bg-ink px-5 py-5 text-cloud md:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="font-display text-2xl font-extrabold text-cloud md:text-3xl">
-              {t('title')}
-            </h1>
-            <p className="mt-1 text-sm text-[#B9C2CF]">{t('subtitle')}</p>
-          </div>
+    <article className="mx-auto max-w-[740px] py-2 pb-12">
+      <header className="border-b border-border pb-6">
+        <h1 className="font-display text-3xl font-bold leading-tight text-text">{t('title')}</h1>
+        <p className="mt-2.5 text-[15.5px] leading-[1.7] text-muted">{t('subtitle')}</p>
+        <div className="mt-4">
           <Link
             href={`/${locale}/docs`}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-md bg-celadon px-4 text-sm font-bold text-ink transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[36px] items-center text-sm font-medium text-text underline underline-offset-4"
           >
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
-            {t('fullDocsCta')}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {t('fullDocsCta')} →
           </Link>
         </div>
-      </div>
+      </header>
 
-      <Card className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-celadon font-mono text-xs font-extrabold text-ink">
-            1
-          </span>
-          <h2 className="font-display text-lg font-extrabold text-text">{t('s1Title')}</h2>
-        </div>
-        <p className="text-sm leading-relaxed text-muted">
+      <section className="pt-8">
+        <h2 className="font-display text-xl font-semibold text-text">{t('s1Title')}</h2>
+        <p className="mt-2.5 text-[15px] leading-[1.7] text-muted">
           {t('s1Body', {
             minSeed: formatEth(PARAMS.MIN_SEED),
             curveTokens: formatTokenCompact(PARAMS.CURVE_TOKENS, uiLocale),
@@ -69,72 +51,62 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
             vaultEth: formatEth(vaultEth),
           })}
         </p>
-      </Card>
+      </section>
 
-      <Card className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-coral font-mono text-xs font-extrabold text-ink">
-            2
-          </span>
-          <h2 className="font-display text-lg font-extrabold text-text">{t('s2Title')}</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[300px] text-left text-xs">
-            <thead className="border-b border-border text-muted">
+      <section className="mt-10 border-t border-border/70 pt-8">
+        <h2 className="font-display text-xl font-semibold text-text">{t('s2Title')}</h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[300px] text-left text-[13.5px]">
+            <thead className="border-b border-border text-xs text-muted">
               <tr>
-                <th className="py-2 pr-3">{t('colParam')}</th>
-                <th className="py-2 text-right">{t('colValue')}</th>
+                <th className="py-2.5 pr-4 font-medium">{t('colParam')}</th>
+                <th className="py-2.5 text-right font-medium">{t('colValue')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border font-mono text-text">
+            <tbody className="divide-y divide-border/70 text-text">
               <tr>
-                <td className="py-2.5 pr-3 font-sans">{t('rowBaseFee')}</td>
-                <td className="whitespace-nowrap py-2.5 text-right">
+                <td className="py-3 pr-4">{t('rowBaseFee')}</td>
+                <td className="whitespace-nowrap py-3 text-right font-mono text-[13px]">
                   {formatBpsPercent(PARAMS.FEE_BPS)}
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-3 font-sans">
+                <td className="py-3 pr-4">
                   {t('rowEarlyFee', { seconds: PARAMS.EARLY_DURATION })}
                 </td>
-                <td className="whitespace-nowrap py-2.5 text-right">
+                <td className="whitespace-nowrap py-3 text-right font-mono text-[13px]">
                   {formatBpsPercent(PARAMS.EARLY_FEE_START_BPS)} →{' '}
                   {formatBpsPercent(PARAMS.FEE_BPS)}
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-3 font-sans">{t('rowFeeSplit')}</td>
-                <td className="whitespace-nowrap py-2.5 text-right">
+                <td className="py-3 pr-4">{t('rowFeeSplit')}</td>
+                <td className="whitespace-nowrap py-3 text-right font-mono text-[13px]">
                   {PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100}% / {PARAMS.FEE_SPLIT_HOLDERS_BPS / 100}%
                   / {PARAMS.FEE_SPLIT_FLOOR_BPS / 100}% / {PARAMS.FEE_SPLIT_BUYBACK_BPS / 100}% /{' '}
                   {PARAMS.FEE_SPLIT_TREASURY_BPS / 100}%
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-3 font-sans">{t('rowRedeemFee')}</td>
-                <td className="whitespace-nowrap py-2.5 text-right">
+                <td className="py-3 pr-4">{t('rowRedeemFee')}</td>
+                <td className="whitespace-nowrap py-3 text-right font-mono text-[13px]">
                   {formatBpsPercent(PARAMS.REDEEM_FEE_BPS)}
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-3 font-sans">{t('rowDailyCap')}</td>
-                <td className="whitespace-nowrap py-2.5 text-right">
+                <td className="py-3 pr-4">{t('rowDailyCap')}</td>
+                <td className="whitespace-nowrap py-3 text-right font-mono text-[13px]">
                   {t('perUtcDay', { pct: formatBpsPercent(PARAMS.REDEEM_DAILY_CAP_BPS) })}
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
 
-      <Card className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-sun font-mono text-xs font-extrabold text-ink">
-            3
-          </span>
-          <h2 className="font-display text-lg font-extrabold text-text">{t('s3Title')}</h2>
-        </div>
-        <p className="text-sm leading-relaxed text-muted">
+      <section className="mt-10 border-t border-border/70 pt-8">
+        <h2 className="font-display text-xl font-semibold text-text">{t('s3Title')}</h2>
+        <p className="mt-2.5 text-[15px] leading-[1.7] text-muted">
           {t('s3Body', {
             minSeed: formatEth(PARAMS.MIN_SEED),
             vaultEth: formatEth(vaultEth),
@@ -148,17 +120,12 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
             dailyCapPct: PARAMS.REDEEM_DAILY_CAP_BPS / 100,
           })}
         </p>
-      </Card>
+      </section>
 
-      <Card className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-ink font-mono text-xs font-extrabold text-cloud">
-            4
-          </span>
-          <h2 className="font-display text-lg font-extrabold text-text">{t('s4Title')}</h2>
-        </div>
-        <p className="text-sm leading-relaxed text-muted">{t('s4Body')}</p>
-      </Card>
-    </div>
+      <section className="mt-10 border-t border-border/70 pt-8">
+        <h2 className="font-display text-xl font-semibold text-text">{t('s4Title')}</h2>
+        <p className="mt-2.5 text-[15px] leading-[1.7] text-muted">{t('s4Body')}</p>
+      </section>
+    </article>
   );
 }
