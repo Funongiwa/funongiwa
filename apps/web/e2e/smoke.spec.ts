@@ -185,7 +185,7 @@ test.describe('FunOnGiwa Web E2E', () => {
   });
 
   test('Connect Wallet button opens Reown AppKit modal cleanly', async ({ page }) => {
-    await page.goto('/en', { waitUntil: 'networkidle' });
+    await page.goto('/en', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Connect Wallet' }).click();
     const modal = page.locator('w3m-modal');
     await expect(modal).toBeAttached();

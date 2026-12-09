@@ -246,35 +246,58 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
       if (side === 'buy') {
         const value = parseEther(amount);
         if (activeToken.phase === 'active') {
-          const { request } = await publicClient.simulateContract({
-            address: activeToken.contracts.curve as `0x${string}`,
+          const curveAddr = activeToken.contracts.curve as `0x${string}`;
+          await publicClient.simulateContract({
+            address: curveAddr,
             abi: bondingCurveAbi,
             functionName: 'buy',
             args: [minOut, account],
             value,
             account,
           });
-          txHash = await writeContractAsync(request);
+          txHash = await writeContractAsync({
+            address: curveAddr,
+            abi: bondingCurveAbi,
+            functionName: 'buy',
+            args: [minOut, account],
+            value,
+            chainId: EXPECTED_CHAIN_ID,
+          });
         } else {
-          const { request } = await publicClient.simulateContract({
-            address: activeToken.contracts.pool as `0x${string}`,
+          const poolAddr = activeToken.contracts.pool as `0x${string}`;
+          await publicClient.simulateContract({
+            address: poolAddr,
             abi: poolAbi,
             functionName: 'buy',
             args: [minOut, account],
             value,
             account,
           });
-          txHash = await writeContractAsync(request);
+          txHash = await writeContractAsync({
+            address: poolAddr,
+            abi: poolAbi,
+            functionName: 'buy',
+            args: [minOut, account],
+            value,
+            chainId: EXPECTED_CHAIN_ID,
+          });
         }
       } else if (sellVenue === 'floor' && activeToken.phase === 'graduated') {
-        const { request } = await publicClient.simulateContract({
-          address: activeToken.contracts.vault as `0x${string}`,
+        const vaultAddr = activeToken.contracts.vault as `0x${string}`;
+        await publicClient.simulateContract({
+          address: vaultAddr,
           abi: floorVaultAbi,
           functionName: 'redeem',
           args: [quote.parsedAmount, minOut, account],
           account,
         });
-        txHash = await writeContractAsync(request);
+        txHash = await writeContractAsync({
+          address: vaultAddr,
+          abi: floorVaultAbi,
+          functionName: 'redeem',
+          args: [quote.parsedAmount, minOut, account],
+          chainId: EXPECTED_CHAIN_ID,
+        });
       } else {
         // Section 10: Sign EIP-2612 permit and call sellWithPermit; fall back to exact approve + sell.
         const target =
@@ -319,38 +342,56 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
           });
           const sig = parseSignature(signature);
           const v = Number(sig.v ?? (sig.yParity === 0 ? 27 : 28));
-          const { request: permitSellReq } = await publicClient.simulateContract({
+          await publicClient.simulateContract({
             address: target,
             abi,
             functionName: 'sellWithPermit',
             args: [quote.parsedAmount, minOut, account, deadline, v, sig.r, sig.s],
             account,
           });
-          txHash = await writeContractAsync(permitSellReq);
+          txHash = await writeContractAsync({
+            address: target,
+            abi,
+            functionName: 'sellWithPermit',
+            args: [quote.parsedAmount, minOut, account, deadline, v, sig.r, sig.s],
+            chainId: EXPECTED_CHAIN_ID,
+          });
           usedPermit = true;
         } catch {
           usedPermit = false;
         }
 
         if (!usedPermit) {
-          const { request: approveReq } = await publicClient.simulateContract({
+          await publicClient.simulateContract({
             address: activeToken.address as `0x${string}`,
             abi: launchTokenAbi,
             functionName: 'approve',
             args: [target, quote.parsedAmount],
             account,
           });
-          const approveTx = await writeContractAsync(approveReq);
+          const approveTx = await writeContractAsync({
+            address: activeToken.address as `0x${string}`,
+            abi: launchTokenAbi,
+            functionName: 'approve',
+            args: [target, quote.parsedAmount],
+            chainId: EXPECTED_CHAIN_ID,
+          });
           await publicClient.waitForTransactionReceipt({ hash: approveTx });
 
-          const { request: sellReq } = await publicClient.simulateContract({
+          await publicClient.simulateContract({
             address: target,
             abi,
             functionName: 'sell',
             args: [quote.parsedAmount, minOut, account],
             account,
           });
-          txHash = await writeContractAsync(sellReq);
+          txHash = await writeContractAsync({
+            address: target,
+            abi,
+            functionName: 'sell',
+            args: [quote.parsedAmount, minOut, account],
+            chainId: EXPECTED_CHAIN_ID,
+          });
         }
       }
 
@@ -371,14 +412,32 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
       void queryClient.invalidateQueries({ queryKey: ['token', address] });
       void queryClient.invalidateQueries({ queryKey: ['activity', address] });
     } catch (err) {
+      console.error('[FunOnGiwa executeTrade]', err);
       const decoded = decodeContractError(err, [
         bondingCurveAbi,
         poolAbi,
         floorVaultAbi,
         healthMonitorAbi,
       ]);
-      const key = decoded.i18nKey.replace('error.', '') as Parameters<typeof tError>[0];
-      pushToast({ kind: 'error', message: tError(key) });
+      if (decoded.errorName) {
+        const key = decoded.i18nKey.replace('error.', '') as Parameters<typeof tError>[0];
+        pushToast({ kind: 'error', message: tError(key) });
+      } else {
+        const shortMsg =
+          typeof err === 'object' && err !== null && 'shortMessage' in err
+            ? String((err as { shortMessage?: unknown }).shortMessage ?? '')
+            : err instanceof Error
+              ? err.message
+              : '';
+        pushToast({
+          kind: 'error',
+          message: /User rejected|User denied|4001/i.test(shortMsg)
+            ? 'Transaction was rejected in your wallet.'
+            : shortMsg
+              ? shortMsg.slice(0, 200)
+              : tError('generic'),
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -388,14 +447,21 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
     if (!account || !publicClient || !tokBalRaw) return;
     setSubmitting(true);
     try {
-      const { request } = await publicClient.simulateContract({
-        address: activeToken.contracts.health as `0x${string}`,
+      const healthAddr = activeToken.contracts.health as `0x${string}`;
+      await publicClient.simulateContract({
+        address: healthAddr,
         abi: healthMonitorAbi,
         functionName: 'claim',
         args: [tokBalRaw],
         account,
       });
-      const txHash = await writeContractAsync(request);
+      const txHash = await writeContractAsync({
+        address: healthAddr,
+        abi: healthMonitorAbi,
+        functionName: 'claim',
+        args: [tokBalRaw],
+        chainId: EXPECTED_CHAIN_ID,
+      });
       await publicClient.waitForTransactionReceipt({ hash: txHash });
       pushToast({
         kind: 'success',

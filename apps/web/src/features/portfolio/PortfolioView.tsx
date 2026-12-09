@@ -25,14 +25,14 @@ import {
   TokenAvatar,
 } from '@funongiwa/ui';
 import { getPortfolio, getTokenDetail, subscribeNotifications } from '../../lib/api.js';
-import { getExpectedChain } from '../../lib/chain.js';
+import { EXPECTED_CHAIN_ID, getExpectedChain } from '../../lib/chain.js';
 import { useToast } from '../../components/Providers.js';
 
 export function PortfolioView({ locale }: { locale: string }) {
   const t = useTranslations('portfolio');
   const { open } = useAppKit();
   const { address } = useAccount();
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
@@ -65,13 +65,19 @@ export function PortfolioView({ locale }: { locale: string }) {
       for (const h of data.holdings) {
         if (BigInt(h.claimableRewardsWei) === 0n) continue;
         const detail = await getTokenDetail(h.token.address);
-        const { request } = await publicClient.simulateContract({
-          address: detail.contracts.rewards as `0x${string}`,
+        const rewardsAddr = detail.contracts.rewards as `0x${string}`;
+        await publicClient.simulateContract({
+          address: rewardsAddr,
           abi: holderRewardsAbi,
           functionName: 'claim',
           account: address,
         });
-        const hash = await writeContractAsync(request);
+        const hash = await writeContractAsync({
+          address: rewardsAddr,
+          abi: holderRewardsAbi,
+          functionName: 'claim',
+          chainId: EXPECTED_CHAIN_ID,
+        });
         await publicClient.waitForTransactionReceipt({ hash });
         claimedCount += 1;
       }

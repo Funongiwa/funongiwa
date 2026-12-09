@@ -6,6 +6,10 @@ packages:
   - 'keepers'
   - 'simulation'
 
+overrides:
+  '@wagmi/core': '^2.22.1'
+  '@wagmi/connectors': '^6.2.0'
+
 allowBuilds:
   '@reown/appkit': false
   better-sqlite3: false

@@ -71,6 +71,41 @@ const CreateSchema = z.object({
 
 type CreateFormValues = z.infer<typeof CreateSchema>;
 
+function normalizeSocialUrl(
+  raw: string | undefined,
+  kind: 'x' | 'telegram' | 'website',
+): string | undefined {
+  const s = (raw ?? '').trim();
+  if (!s) return undefined;
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^http:\/\//i.test(s)) return `https://${s.slice(7)}`;
+  if (kind === 'x' && s.startsWith('@')) return `https://x.com/${s.slice(1)}`;
+  if (kind === 'telegram' && s.startsWith('@')) return `https://t.me/${s.slice(1)}`;
+  return `https://${s}`;
+}
+
+function extractErrorDetails(err: unknown): string {
+  if (typeof err === 'object' && err !== null) {
+    const shortMsg = (err as { shortMessage?: unknown }).shortMessage;
+    if (typeof shortMsg === 'string' && shortMsg.trim()) return shortMsg.trim();
+    const msg = (err as { message?: unknown }).message;
+    if (typeof msg === 'string' && msg.trim()) return msg.trim();
+  }
+  return '';
+}
+
+const FACTORY_ERROR_MESSAGES: Record<string, string> = {
+  SymbolTaken: 'That ticker symbol is already taken.',
+  ReservedSymbol: 'That ticker symbol is reserved and cannot be used.',
+  SeedTooLow: `Seed ETH is below the minimum (${formatEth(PARAMS.MIN_SEED)} ETH).`,
+  Cooldown: 'Please wait briefly for the launch cooldown before creating another token.',
+  LaunchesPaused: 'New token launches are currently paused.',
+  InvalidName: 'Token name must be 1–32 bytes.',
+  InvalidSymbol: 'Ticker must be 2–10 uppercase A–Z or 0–9 characters.',
+  InvalidParameter: 'One of the launch parameters is out of bounds.',
+  WrongState: 'Launch factory is not ready.',
+};
+
 export function CreateWizard({ locale }: { locale: string }) {
   const t = useTranslations('create');
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
@@ -94,6 +129,7 @@ export function CreateWizard({ locale }: { locale: string }) {
   const [step, setStep] = useState(0);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [launchedAddr, setLaunchedAddr] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
@@ -161,6 +197,12 @@ export function CreateWizard({ locale }: { locale: string }) {
       pushToast({ kind: 'error', message: t('toastAcceptDisclosure') });
       return;
     }
+    if (seedWei < PARAMS.MIN_SEED) {
+      const msg = `Minimum seed is ${formatEth(PARAMS.MIN_SEED)} ETH.`;
+      setLaunchError(msg);
+      pushToast({ kind: 'error', message: msg });
+      return;
+    }
     setSubmitting(true);
     try {
       let metadataURI = 'ipfs://bafkreidefault';
@@ -170,35 +212,47 @@ export function CreateWizard({ locale }: { locale: string }) {
       if (imageFile) {
         const fd = new FormData();
         fd.append('image', imageFile);
-        fd.append('name', values.name);
+        fd.append('name', values.name.trim());
         fd.append('symbol', cleanSymbol);
-        fd.append('description', values.description);
-        if (values.x) fd.append('x', values.x);
-        if (values.telegram) fd.append('telegram', values.telegram);
-        if (values.website) fd.append('website', values.website);
+        fd.append('description', values.description.trim());
+        const xUrl = normalizeSocialUrl(values.x, 'x');
+        const tgUrl = normalizeSocialUrl(values.telegram, 'telegram');
+        const webUrl = normalizeSocialUrl(values.website, 'website');
+        if (xUrl) fd.append('x', xUrl);
+        if (tgUrl) fd.append('telegram', tgUrl);
+        if (webUrl) fd.append('website', webUrl);
         const pinned = await uploadMetadata(fd);
         metadataURI = pinned.metadataURI;
         metadataHash = pinned.metadataHash;
       }
 
-      const { request } = await publicClient.simulateContract({
+      const launchArgs = [
+        {
+          name: values.name.trim(),
+          symbol: cleanSymbol,
+          metadataURI,
+          metadataHash,
+          creatorAllocBps: values.creatorAllocBps,
+        },
+      ] as const;
+
+      await publicClient.simulateContract({
         address: deployment.factory as `0x${string}`,
         abi: launchFactoryAbi,
         functionName: 'createLaunch',
-        args: [
-          {
-            name: values.name,
-            symbol: cleanSymbol,
-            metadataURI,
-            metadataHash,
-            creatorAllocBps: values.creatorAllocBps,
-          },
-        ],
+        args: launchArgs,
         value: totalCostWei,
         account: address,
       });
 
-      const txHash = await writeContractAsync(request);
+      const txHash = await writeContractAsync({
+        address: deployment.factory as `0x${string}`,
+        abi: launchFactoryAbi,
+        functionName: 'createLaunch',
+        args: launchArgs,
+        value: totalCostWei,
+        chainId: EXPECTED_CHAIN_ID,
+      });
       pushToast({ kind: 'pending', message: t('toastLaunching') });
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
 
@@ -223,15 +277,22 @@ export function CreateWizard({ locale }: { locale: string }) {
       void queryClient.invalidateQueries({ queryKey: ['tokens'] });
       pushToast({ kind: 'success', message: t('toastLaunched', { symbol: cleanSymbol }) });
     } catch (err) {
+      console.error('[FunOnGiwa createLaunch]', err);
       const decoded = decodeContractError(err, [launchFactoryAbi]);
-      const raw = err instanceof Error ? err.message : '';
+      const raw = extractErrorDetails(err);
       const friendly =
-        decoded.errorName ??
+        (decoded.errorName
+          ? (FACTORY_ERROR_MESSAGES[decoded.errorName] ?? decoded.errorName)
+          : null) ??
         (/insufficient funds/i.test(raw)
           ? `Insufficient ETH on ${expectedChain.name}. You need at least ${formatEth(totalCostWei)} ETH + gas.`
-          : /User rejected|4001/i.test(raw)
+          : /User rejected|User denied|rejected the request|4001/i.test(raw)
             ? 'Transaction was rejected in your wallet.'
-            : t('toastFailed'));
+            : /chain.*mismatch|does not match the target chain|switch/i.test(raw)
+              ? `Please switch your wallet to ${expectedChain.name} (Chain ID ${expectedChain.id}).`
+              : raw
+                ? raw.slice(0, 220)
+                : t('toastFailed'));
       setLaunchError(friendly);
       pushToast({ kind: 'error', message: friendly });
     } finally {
@@ -300,7 +361,7 @@ export function CreateWizard({ locale }: { locale: string }) {
       {step === 0 ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           <Card className="flex flex-col gap-4 md:col-span-7">
-            <FormField id="create-image" label={t('imageLabel')}>
+            <FormField id="create-image" label={t('imageLabel')} error={imageError ?? undefined}>
               <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-border bg-surface-2/80 p-4 text-sm text-muted transition-colors hover:border-primary/60 hover:text-text">
                 <Upload className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{imageFile ? imageFile.name : t('chooseImage')}</span>
@@ -311,8 +372,16 @@ export function CreateWizard({ locale }: { locale: string }) {
                   className="sr-only"
                   onChange={(e) => {
                     const f = e.target.files?.[0] ?? null;
+                    setImageError(null);
+                    if (f && f.size > 2 * 1024 * 1024) {
+                      setImageError('Image exceeds maximum size of 2 MB.');
+                      setImageFile(null);
+                      setImagePreview(null);
+                      return;
+                    }
                     setImageFile(f);
                     if (f) setImagePreview(URL.createObjectURL(f));
+                    else setImagePreview(null);
                   }}
                 />
               </label>
@@ -690,7 +759,8 @@ export function CreateWizard({ locale }: { locale: string }) {
           <Button
             variant="primary"
             disabled={
-              step === 0 && (!values.name || cleanSymbol.length < 2 || Boolean(symbolTaken))
+              (step === 0 && (!values.name || cleanSymbol.length < 2 || Boolean(symbolTaken))) ||
+              (step === 2 && seedWei < PARAMS.MIN_SEED)
             }
             onClick={() => setStep((s) => Math.min(steps.length - 1, s + 1))}
           >

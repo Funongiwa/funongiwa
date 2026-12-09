@@ -97,4 +97,4 @@ export const wagmiAdapter = new WagmiAdapter({
   },
 });
 
-export const wagmiConfig: Config = wagmiAdapter.wagmiConfig as unknown as Config;
+export const wagmiConfig: Config = wagmiAdapter.wagmiConfig;

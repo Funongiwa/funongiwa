@@ -25,7 +25,7 @@ import {
   TokenAvatar,
 } from '@funongiwa/ui';
 import { getCreatorDashboard, getTokenDetail } from '../../lib/api.js';
-import { getActiveDeployment } from '../../lib/chain.js';
+import { EXPECTED_CHAIN_ID, getActiveDeployment } from '../../lib/chain.js';
 import { useToast } from '../../components/Providers.js';
 
 export function CreatorView({ locale }: { locale: string }) {
@@ -33,7 +33,7 @@ export function CreatorView({ locale }: { locale: string }) {
   const uiLocale: 'en' | 'ko' = locale === 'ko' ? 'ko' : 'en';
   const { open } = useAppKit();
   const { address } = useAccount();
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: EXPECTED_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
@@ -57,14 +57,21 @@ export function CreatorView({ locale }: { locale: string }) {
     if (!address || !publicClient || !deployment) return;
     setBusyToken(tokenAddress);
     try {
-      const { request } = await publicClient.simulateContract({
-        address: deployment.feeSplitter as `0x${string}`,
+      const splitterAddr = deployment.feeSplitter as `0x${string}`;
+      await publicClient.simulateContract({
+        address: splitterAddr,
         abi: feeSplitterAbi,
         functionName: 'claimCreator',
         args: [tokenAddress as `0x${string}`],
         account: address,
       });
-      const hash = await writeContractAsync(request);
+      const hash = await writeContractAsync({
+        address: splitterAddr,
+        abi: feeSplitterAbi,
+        functionName: 'claimCreator',
+        args: [tokenAddress as `0x${string}`],
+        chainId: EXPECTED_CHAIN_ID,
+      });
       pushToast({ kind: 'pending', message: t('toastClaiming') });
       await publicClient.waitForTransactionReceipt({ hash });
       pushToast({ kind: 'success', message: t('toastClaimed') });
@@ -82,14 +89,22 @@ export function CreatorView({ locale }: { locale: string }) {
     setBusyToken(topUpToken.address);
     try {
       const detail = await getTokenDetail(topUpToken.address);
-      const { request } = await publicClient.simulateContract({
-        address: detail.contracts.vault as `0x${string}`,
+      const vaultAddr = detail.contracts.vault as `0x${string}`;
+      const topUpValue = parseEther(topUpEth);
+      await publicClient.simulateContract({
+        address: vaultAddr,
         abi: floorVaultAbi,
         functionName: 'topUp',
-        value: parseEther(topUpEth),
+        value: topUpValue,
         account: address,
       });
-      const hash = await writeContractAsync(request);
+      const hash = await writeContractAsync({
+        address: vaultAddr,
+        abi: floorVaultAbi,
+        functionName: 'topUp',
+        value: topUpValue,
+        chainId: EXPECTED_CHAIN_ID,
+      });
       pushToast({ kind: 'pending', message: t('toastToppingUp', { symbol: topUpToken.symbol }) });
       await publicClient.waitForTransactionReceipt({ hash });
       pushToast({ kind: 'success', message: t('toastToppedUp', { eth: topUpEth }) });
