@@ -15,6 +15,7 @@ import {
 import { useVerifiedNetwork } from '../hooks/useVerifiedNetwork.js';
 
 // Initialize Reown AppKit once at module scope (per Next.js + Wagmi best practice)
+// Disable mainnet-only cloud widgets (onramp/swaps/send/history/analytics) so wallet connect loads fast on Giwa Sepolia.
 createAppKit({
   adapters: [wagmiAdapter],
   networks: appKitNetworks,
@@ -26,10 +27,15 @@ createAppKit({
     '--w3m-accent': '#7ED6BE',
     '--w3m-border-radius-master': '2px',
   },
+  enableWalletGuide: false,
   features: {
-    analytics: true,
+    analytics: false,
     email: false,
     socials: false,
+    swaps: false,
+    onramp: false,
+    send: false,
+    history: false,
   },
 });
 
@@ -94,7 +100,17 @@ export function Providers({
   children: ReactNode;
   cookies?: string | null;
 }) {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            refetchOnWindowFocus: false,
+            retry: 2,
+          },
+        },
+      }),
+  );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
 

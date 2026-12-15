@@ -8,6 +8,9 @@ import {
   FloorPanel,
   formatEth,
   formatTinyPriceEth,
+  formatTinyPriceUsd,
+  formatUsd,
+  formatWeiAsUsd,
   HealthMeter,
   Logo,
   NetworkBanner,
@@ -18,11 +21,16 @@ import {
 } from '../src/index.js';
 
 describe('@funongiwa/ui formatters and Section 12 components', () => {
-  it('formats ETH and subscript-zero tiny prices per Section 10', () => {
+  it('formats ETH, USD, and subscript-zero tiny prices per Section 10', () => {
     expect(formatEth(50_000_000_000_000n)).toBe('<0.0001');
     expect(formatEth(1_234_600_000_000_000_000n)).toBe('1.235');
     expect(formatTinyPriceEth(24_166_666_666n)).toBe('0.0₇2416');
     expect(formatTinyPriceEth(2_327_586_206n)).toBe('0.0₈2327');
+    expect(formatUsd(12.5)).toBe('$12.50');
+    expect(formatUsd(1_250_000, { compact: true })).toBe('$1.25M');
+    expect(formatWeiAsUsd(5_000_000_000_000_000n, 2000)).toBe('$10.00');
+    expect(formatTinyPriceUsd(4_509_143n, 2500)).toBe('$0.0₇1127');
+    expect(formatWeiAsUsd(5_000_000_000_000_000n, null)).toBeNull();
   });
 
   it('renders Button variants, loading state, and real button element', () => {

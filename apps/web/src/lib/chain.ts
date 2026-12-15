@@ -92,8 +92,8 @@ export const wagmiAdapter = new WagmiAdapter({
   projectId: REOWN_PROJECT_ID,
   networks: appKitNetworks,
   transports: {
-    [localAnvil.id]: http(localAnvil.rpcUrls.default.http[0]),
-    [giwaSepolia.id]: http(giwaSepolia.rpcUrls.default.http[0]),
+    [localAnvil.id]: http(localAnvil.rpcUrls.default.http[0], { retryCount: 2, timeout: 10_000 }),
+    [giwaSepolia.id]: http(giwaSepolia.rpcUrls.default.http[0], { retryCount: 2, timeout: 15_000 }),
   },
 });
 

@@ -19,6 +19,7 @@ import {
   FormField,
   formatEth,
   formatTokenCompact,
+  formatWeiAsUsd,
   ModalSheet,
   Stat,
   Tabs,
@@ -27,6 +28,7 @@ import {
 import { getPortfolio, getTokenDetail, subscribeNotifications } from '../../lib/api.js';
 import { EXPECTED_CHAIN_ID, getExpectedChain } from '../../lib/chain.js';
 import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
+import { useEthUsdPrice } from '../../hooks/useEthUsdPrice.js';
 import { useToast } from '../../components/Providers.js';
 
 export function PortfolioView({ locale }: { locale: string }) {
@@ -37,6 +39,7 @@ export function PortfolioView({ locale }: { locale: string }) {
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
+  const { ethUsd } = useEthUsdPrice();
 
   const [tab, setTab] = useState<'holdings' | 'rewards' | 'activity'>('holdings');
   const [claimingAll, setClaimingAll] = useState(false);
@@ -171,19 +174,43 @@ export function PortfolioView({ locale }: { locale: string }) {
             <div className="rounded-md bg-surface-2/80 p-3.5">
               <Stat
                 label={t('totalValue')}
-                value={`${formatEth(data?.totalValueWei ?? '0')} ETH`}
+                value={
+                  formatWeiAsUsd(data?.totalValueWei ?? '0', ethUsd) ??
+                  `${formatEth(data?.totalValueWei ?? '0')} ETH`
+                }
+                subtext={
+                  formatWeiAsUsd(data?.totalValueWei ?? '0', ethUsd)
+                    ? `${formatEth(data?.totalValueWei ?? '0')} ETH`
+                    : undefined
+                }
               />
             </div>
             <div className="rounded-md border border-highlight/35 bg-highlight/15 p-3.5">
               <Stat
                 label={t('redeemableFloor')}
-                value={`${formatEth(data?.totalRedeemableWei ?? '0')} ETH`}
+                value={
+                  formatWeiAsUsd(data?.totalRedeemableWei ?? '0', ethUsd) ??
+                  `${formatEth(data?.totalRedeemableWei ?? '0')} ETH`
+                }
+                subtext={
+                  formatWeiAsUsd(data?.totalRedeemableWei ?? '0', ethUsd)
+                    ? `${formatEth(data?.totalRedeemableWei ?? '0')} ETH`
+                    : undefined
+                }
               />
             </div>
             <div className="rounded-md border border-primary/35 bg-primary/15 p-3.5">
               <Stat
                 label={t('claimableRewards')}
-                value={`${formatEth(data?.totalClaimableRewardsWei ?? '0')} ETH`}
+                value={
+                  formatWeiAsUsd(data?.totalClaimableRewardsWei ?? '0', ethUsd) ??
+                  `${formatEth(data?.totalClaimableRewardsWei ?? '0')} ETH`
+                }
+                subtext={
+                  formatWeiAsUsd(data?.totalClaimableRewardsWei ?? '0', ethUsd)
+                    ? `${formatEth(data?.totalClaimableRewardsWei ?? '0')} ETH`
+                    : undefined
+                }
               />
             </div>
           </Card>
@@ -243,9 +270,24 @@ export function PortfolioView({ locale }: { locale: string }) {
                       </div>
                     </Link>
                     <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
-                      <span>{t('valueLabel', { eth: formatEth(h.valueWei) })}</span>
-                      <span>{t('floorLabel', { eth: formatEth(h.redeemableWei) })}</span>
-                      <span>{t('rewardsLabel', { eth: formatEth(h.claimableRewardsWei) })}</span>
+                      <span>
+                        {t('valueLabel', { eth: formatEth(h.valueWei) })}
+                        {formatWeiAsUsd(h.valueWei, ethUsd)
+                          ? ` (${formatWeiAsUsd(h.valueWei, ethUsd)})`
+                          : ''}
+                      </span>
+                      <span>
+                        {t('floorLabel', { eth: formatEth(h.redeemableWei) })}
+                        {formatWeiAsUsd(h.redeemableWei, ethUsd)
+                          ? ` (${formatWeiAsUsd(h.redeemableWei, ethUsd)})`
+                          : ''}
+                      </span>
+                      <span>
+                        {t('rewardsLabel', { eth: formatEth(h.claimableRewardsWei) })}
+                        {formatWeiAsUsd(h.claimableRewardsWei, ethUsd)
+                          ? ` (${formatWeiAsUsd(h.claimableRewardsWei, ethUsd)})`
+                          : ''}
+                      </span>
                       {h.alert ? <Badge tone="warning">{h.alert}</Badge> : null}
                     </div>
                   </Card>
@@ -260,6 +302,7 @@ export function PortfolioView({ locale }: { locale: string }) {
                 items={data?.recentActivity ?? []}
                 explorerBaseUrl={explorerUrl}
                 locale={locale === 'ko' ? 'ko' : 'en'}
+                ethUsd={ethUsd}
               />
             </Card>
           )}

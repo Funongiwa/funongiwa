@@ -42,10 +42,13 @@ import {
   Button,
   Card,
   CreatorPanel,
+  EmptyState,
   FloorPanel,
   formatBpsPercent,
   formatEth,
   formatTinyPriceEth,
+  formatTinyPriceUsd,
+  formatWeiAsUsd,
   HealthMeter,
   HoldersBar,
   ModalSheet,
@@ -63,10 +66,13 @@ import {
   getTokenCandles,
   getTokenDetail,
   getTokenHolders,
+  isDemoTokenAddress,
 } from '../../lib/api.js';
-import { EXPECTED_CHAIN_ID, getExpectedChain } from '../../lib/chain.js';
+import { EXPECTED_CHAIN_ID, getActiveDeployment, getExpectedChain } from '../../lib/chain.js';
+import { fetchTokenDetailOnChain } from '../../lib/onchainToken.js';
 import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
 import { useTradeStore } from '../../store/tradeStore.js';
+import { useEthUsdPrice } from '../../hooks/useEthUsdPrice.js';
 import { useTradeQuote } from '../../hooks/useTradeQuote.js';
 import { useRealtimeSubscription } from '../../hooks/useRealtimeSubscription.js';
 import { useToast } from '../../components/Providers.js';
@@ -92,8 +98,11 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   const { writeContractAsync } = useWriteContract();
   const { signTypedDataAsync } = useSignTypedData();
   const expectedChain = getExpectedChain();
+  const deployment = getActiveDeployment();
   const explorerUrl =
     expectedChain.blockExplorers?.default.url ?? 'https://sepolia-explorer.giwa.io';
+  const { ethUsd } = useEthUsdPrice();
+  const isDemo = isDemoTokenAddress(address);
 
   const [interval, setInterval] = useState<CandleInterval>('15m');
   const [infoTab, setInfoTab] = useState<'activity' | 'holders' | 'about'>('activity');
@@ -107,19 +116,34 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   const normalizedAddr = address.toLowerCase();
   useRealtimeSubscription([`trades:${normalizedAddr}`, `token:${normalizedAddr}`], queryClient);
 
-  const { data: token } = useQuery({
+  const {
+    data: token,
+    isLoading: tokenLoading,
+    isError: tokenError,
+    refetch: refetchToken,
+  } = useQuery({
     queryKey: ['token', address],
     queryFn: async () => {
       try {
         return await getTokenDetail(address);
-      } catch {
-        return (
-          DEMO_TOKENS.find((d) => d.address.toLowerCase() === address.toLowerCase()) ??
-          DEMO_TOKENS[0]!
-        );
+      } catch (apiErr) {
+        if (isDemo) {
+          const demo = DEMO_TOKENS.find((d) => d.address.toLowerCase() === address.toLowerCase());
+          if (demo) return demo;
+        }
+        if (publicClient && deployment?.factory && /^0x[a-fA-F0-9]{40}$/.test(address)) {
+          const onchain = await fetchTokenDetailOnChain(
+            publicClient,
+            deployment.factory as `0x${string}`,
+            address as `0x${string}`,
+          );
+          if (onchain) return onchain;
+        }
+        throw apiErr;
       }
     },
     staleTime: 2000,
+    retry: 2,
   });
 
   const { data: candles = [] } = useQuery({
@@ -224,6 +248,17 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
   ]);
 
   const executeTrade = async () => {
+    if (!token) {
+      pushToast({ kind: 'error', message: 'Token data is still loading. Please try again.' });
+      return;
+    }
+    if (isDemoTokenAddress(token.address)) {
+      pushToast({
+        kind: 'error',
+        message: 'This is a demo preview token. Open a live token on Giwa Sepolia to trade.',
+      });
+      return;
+    }
     if (!account) {
       void open({ view: 'Connect' });
       return;
@@ -244,11 +279,38 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
       const minOut =
         (quote.expectedOutRaw * BigInt(PARAMS.BPS_DENOM - slippageBps)) / BigInt(PARAMS.BPS_DENOM);
 
+      // Verify live on-chain curve phase so a recently graduated token never routes to the old curve.
+      let livePhase = token.phase;
+      try {
+        const onChainPhase = Number(
+          await publicClient.readContract({
+            address: token.contracts.curve as `0x${string}`,
+            abi: bondingCurveAbi,
+            functionName: 'phase',
+          }),
+        );
+        if (onChainPhase === 0) livePhase = 'active';
+        else if (onChainPhase === 1) livePhase = 'graduated';
+        else if (onChainPhase === 2) livePhase = 'expired';
+      } catch {
+        // Keep indexed phase if RPC read fails transiently
+      }
+
+      const requireDeployed = async (contractAddr: `0x${string}`) => {
+        const code = await publicClient.getBytecode({ address: contractAddr });
+        if (!code || code === '0x') {
+          throw new Error(
+            `Trading contract ${shortAddress(contractAddr)} was not found on ${expectedChain.name}. Refresh the page and verify your network.`,
+          );
+        }
+      };
+
       let txHash: `0x${string}` | undefined;
       if (side === 'buy') {
         const value = parseEther(amount);
-        if (activeToken.phase === 'active') {
-          const curveAddr = activeToken.contracts.curve as `0x${string}`;
+        if (livePhase === 'active') {
+          const curveAddr = token.contracts.curve as `0x${string}`;
+          await requireDeployed(curveAddr);
           await publicClient.simulateContract({
             address: curveAddr,
             abi: bondingCurveAbi,
@@ -267,7 +329,8 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             chainId: EXPECTED_CHAIN_ID,
           });
         } else {
-          const poolAddr = activeToken.contracts.pool as `0x${string}`;
+          const poolAddr = token.contracts.pool as `0x${string}`;
+          await requireDeployed(poolAddr);
           await publicClient.simulateContract({
             address: poolAddr,
             abi: poolAbi,
@@ -286,8 +349,9 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             chainId: EXPECTED_CHAIN_ID,
           });
         }
-      } else if (sellVenue === 'floor' && activeToken.phase === 'graduated') {
-        const vaultAddr = activeToken.contracts.vault as `0x${string}`;
+      } else if (sellVenue === 'floor' && livePhase === 'graduated') {
+        const vaultAddr = token.contracts.vault as `0x${string}`;
+        await requireDeployed(vaultAddr);
         await publicClient.simulateContract({
           address: vaultAddr,
           abi: floorVaultAbi,
@@ -306,10 +370,11 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
       } else {
         // Section 10: Sign EIP-2612 permit and call sellWithPermit; fall back to exact approve + sell.
         const target =
-          activeToken.phase === 'graduated'
-            ? (activeToken.contracts.pool as `0x${string}`)
-            : (activeToken.contracts.curve as `0x${string}`);
-        const abi = activeToken.phase === 'graduated' ? poolAbi : bondingCurveAbi;
+          livePhase === 'graduated'
+            ? (token.contracts.pool as `0x${string}`)
+            : (token.contracts.curve as `0x${string}`);
+        const abi = livePhase === 'graduated' ? poolAbi : bondingCurveAbi;
+        await requireDeployed(target);
 
         let usedPermit = false;
         try {
@@ -443,9 +508,11 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
           kind: 'error',
           message: /User rejected|User denied|4001/i.test(shortMsg)
             ? 'Transaction was rejected in your wallet.'
-            : shortMsg
-              ? shortMsg.slice(0, 200)
-              : tError('generic'),
+            : /returned no data|ContractFunctionZeroDataError/i.test(shortMsg)
+              ? `Could not reach the trading contract on ${expectedChain.name}. Refresh the page and verify your wallet network.`
+              : shortMsg
+                ? shortMsg.slice(0, 200)
+                : tError('generic'),
         });
       }
     } finally {
@@ -510,6 +577,8 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
     ethBalanceFormatted: ethBal ? formatEth(ethBal.value) : '0',
     tokenBalanceFormatted: tokBalRaw ? Number(formatUnits(tokBalRaw, 18)).toFixed(2) : '0',
     expectedOutFormatted: quote.expectedOutFormatted,
+    ethUsd,
+    tokenPriceWei: activeToken.lastPriceWei,
     marketQuoteEth: quote.marketQuoteEth,
     floorQuoteEth: quote.floorQuoteEth,
     floorCapLeftEth: quote.floorCapLeftEth,
@@ -522,14 +591,67 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
     }),
     buyQuickChips,
     submitting,
-    disabledReason:
-      activeToken.healthState === 'WindDown' || activeToken.healthState === 'Closed'
+    disabledReason: !token
+      ? 'Loading live token contract…'
+      : activeToken.healthState === 'WindDown' || activeToken.healthState === 'Closed'
         ? tToken('tradingClosed')
         : activeToken.phase === 'expired' && side === 'buy'
           ? tToken('expiredSellOnly')
           : null,
     onSubmit: executeTrade,
   };
+
+  if (tokenLoading) {
+    return (
+      <div className="flex flex-col gap-4 pb-20 lg:pb-6">
+        <Skeleton className="h-10 w-36 rounded-md" />
+        <Skeleton className="h-28 w-full rounded-lg" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 lg:col-span-8">
+            <Skeleton className="h-[420px] w-full rounded-lg" />
+            <Skeleton className="h-64 w-full rounded-lg" />
+          </div>
+          <div className="hidden lg:col-span-4 lg:block">
+            <Skeleton className="h-[420px] w-full rounded-lg" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!token || tokenError) {
+    return (
+      <div className="flex flex-col gap-4 pb-20 lg:pb-6">
+        <Link
+          href={`/${locale}`}
+          className="inline-flex min-h-[44px] w-fit items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-text"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>{tToken('backToDiscover')}</span>
+        </Link>
+        <EmptyState
+          title="Token not found or still syncing"
+          message="We could not load this token from the indexer or Giwa Sepolia yet. If it was just launched, retry in a few seconds."
+          action={
+            <>
+              <Button variant="primary" size="md" onClick={() => void refetchToken()}>
+                Retry
+              </Button>
+              <Link href={`/${locale}`}>
+                <Button variant="secondary" size="md">
+                  {tToken('backToDiscover')}
+                </Button>
+              </Link>
+            </>
+          }
+        />
+      </div>
+    );
+  }
+
+  const priceUsd = formatTinyPriceUsd(activeToken.lastPriceWei, ethUsd);
+  const fdvUsd = formatWeiAsUsd(activeToken.fdvWei, ethUsd, { compact: true });
+  const vol24hUsd = formatWeiAsUsd(activeToken.volume24h, ethUsd, { compact: true });
 
   const contractEntries = [
     { label: 'Token', addr: activeToken.address },
@@ -630,8 +752,13 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
           {/* Live Price + 24h Delta Banner */}
           <div className="flex flex-wrap items-baseline gap-2.5">
             <span className="font-mono text-xl font-extrabold tabular-nums text-text sm:text-2xl">
-              {formatTinyPriceEth(activeToken.lastPriceWei)} ETH
+              {priceUsd ?? `${formatTinyPriceEth(activeToken.lastPriceWei)} ETH`}
             </span>
+            {priceUsd ? (
+              <span className="font-mono text-xs font-medium tabular-nums text-muted">
+                {formatTinyPriceEth(activeToken.lastPriceWei)} ETH
+              </span>
+            ) : null}
             <span
               className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
                 isUp ? 'bg-success/15 text-success-text' : 'bg-danger/15 text-danger-text'
@@ -689,11 +816,18 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
               <div className="rounded-md bg-surface-2/80 p-2.5">
                 <Stat
                   label={tToken('statPrice')}
-                  value={`${formatTinyPriceEth(activeToken.lastPriceWei)} ETH`}
+                  value={priceUsd ?? `${formatTinyPriceEth(activeToken.lastPriceWei)} ETH`}
+                  subtext={
+                    priceUsd ? `${formatTinyPriceEth(activeToken.lastPriceWei)} ETH` : undefined
+                  }
                 />
               </div>
               <div className="rounded-md bg-surface-2/80 p-2.5">
-                <Stat label={tToken('statFdv')} value={`${formatEth(activeToken.fdvWei)} ETH`} />
+                <Stat
+                  label={tToken('statFdv')}
+                  value={fdvUsd ?? `${formatEth(activeToken.fdvWei)} ETH`}
+                  subtext={fdvUsd ? `${formatEth(activeToken.fdvWei)} ETH` : undefined}
+                />
               </div>
               <div className="rounded-md bg-surface-2/80 p-2.5">
                 <Stat
@@ -704,17 +838,24 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
               <div className="rounded-md bg-surface-2/80 p-2.5">
                 <Stat
                   label={tToken('statVolume24h')}
-                  value={`${formatEth(activeToken.volume24h)} ETH`}
+                  value={vol24hUsd ?? `${formatEth(activeToken.volume24h)} ETH`}
+                  subtext={vol24hUsd ? `${formatEth(activeToken.volume24h)} ETH` : undefined}
                 />
               </div>
             </div>
 
-            <LazyPriceChart candles={candles} interval={interval} onIntervalChange={setInterval} />
+            <LazyPriceChart
+              candles={candles}
+              interval={interval}
+              onIntervalChange={setInterval}
+              ethUsd={ethUsd}
+            />
 
             {activeToken.phase === 'active' ? (
               <BondingProgress
                 ethReserveWei={activeToken.ethReserve}
                 progressBps={activeToken.bondingProgressBps}
+                ethUsd={ethUsd}
               />
             ) : null}
           </Card>
@@ -737,9 +878,14 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
                 items={activity}
                 explorerBaseUrl={explorerUrl}
                 locale={locale === 'ko' ? 'ko' : 'en'}
+                ethUsd={ethUsd}
               />
             ) : infoTab === 'holders' ? (
-              <HoldersBar holders={holders} />
+              <HoldersBar
+                holders={holders}
+                lastPriceWei={activeToken.lastPriceWei}
+                ethUsd={ethUsd}
+              />
             ) : (
               <div className="flex flex-col gap-4 text-sm text-muted">
                 <p className="leading-relaxed text-text">
@@ -829,6 +975,7 @@ export function TokenDetailView({ address, locale }: { address: string; locale: 
             floorPriceWei={activeToken.floor.floorPriceWei}
             floorRatioBps={activeToken.floor.floorRatioBps}
             dailyCapLeftWei={activeToken.floor.dailyCapLeftWei}
+            ethUsd={ethUsd}
             title={tFloor('title')}
             explainer={tFloor('explainer')}
             helpHref={`/${locale}/docs#floor-vault`}

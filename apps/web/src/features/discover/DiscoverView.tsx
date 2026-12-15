@@ -26,13 +26,15 @@ import {
   EmptyState,
   formatBpsPercent,
   formatEth,
+  formatWeiAsUsd,
   Skeleton,
   Tabs,
   TokenAvatar,
   TokenCard,
   TokenFeedCard,
 } from '@funongiwa/ui';
-import { DEMO_TOKENS, listTokens } from '../../lib/api.js';
+import { DEMO_TOKENS, IS_LOCAL_API, listTokens } from '../../lib/api.js';
+import { useEthUsdPrice } from '../../hooks/useEthUsdPrice.js';
 import { useRealtimeSubscription } from '../../hooks/useRealtimeSubscription.js';
 
 interface PulseEntry {
@@ -65,6 +67,7 @@ export function DiscoverView({ locale }: { locale: string }) {
   };
 
   const queryClient = useQueryClient();
+  const { ethUsd } = useEthUsdPrice();
   const [sort, setSort] = useState<TokenSort>('trending');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'feed' | 'grid'>('grid');
@@ -84,12 +87,13 @@ export function DiscoverView({ locale }: { locale: string }) {
     setLivePulse((prev) => [next, ...prev].slice(0, 6));
   });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['tokens', sort, search],
     queryFn: async () => {
       try {
         return await listTokens({ sort, q: search || undefined, limit: 24 });
-      } catch {
+      } catch (err) {
+        if (!IS_LOCAL_API) throw err;
         const q = search.trim().toLowerCase();
         const filtered = DEMO_TOKENS.filter((tok) => {
           if (sort === 'graduated' && tok.phase !== 'graduated') return false;
@@ -115,6 +119,7 @@ export function DiscoverView({ locale }: { locale: string }) {
       }
     },
     staleTime: 5000,
+    retry: 2,
   });
 
   // Unfiltered snapshot for Hero KPIs and Right Rail (Protocol Snapshot + About to Graduate + Pulse)
@@ -123,11 +128,13 @@ export function DiscoverView({ locale }: { locale: string }) {
     queryFn: async () => {
       try {
         return await listTokens({ sort: 'trending', limit: 24 });
-      } catch {
+      } catch (err) {
+        if (!IS_LOCAL_API) throw err;
         return { items: DEMO_TOKENS as readonly TokenSummary[], nextCursor: null };
       }
     },
     staleTime: 10_000,
+    retry: 2,
   });
 
   const items = data?.items ?? [];
@@ -135,6 +142,8 @@ export function DiscoverView({ locale }: { locale: string }) {
   const graduatedCount = allItems.filter((tok) => tok.phase === 'graduated').length;
   const totalVaultWei = allItems.reduce((acc, tok) => acc + BigInt(tok.vaultEth), 0n);
   const totalVol24hWei = allItems.reduce((acc, tok) => acc + BigInt(tok.volume24h), 0n);
+  const totalVaultUsd = formatWeiAsUsd(totalVaultWei, ethUsd, { compact: true });
+  const totalVol24hUsd = formatWeiAsUsd(totalVol24hWei, ethUsd, { compact: true });
   const graduatingSoon = allItems
     .filter((tok) => tok.phase === 'active')
     .sort((a, b) => b.bondingProgressBps - a.bondingProgressBps)
@@ -238,14 +247,24 @@ export function DiscoverView({ locale }: { locale: string }) {
               {t('totalVaultEth')}
             </span>
             <span className="mt-0.5 block font-mono text-lg font-extrabold tabular-nums text-sun">
-              {formatEth(totalVaultWei)} ETH
+              {totalVaultUsd ?? `${formatEth(totalVaultWei)} ETH`}
             </span>
+            {totalVaultUsd ? (
+              <span className="block font-mono text-[11px] tabular-nums text-[#E5E9F0]/80">
+                {formatEth(totalVaultWei)} ETH
+              </span>
+            ) : null}
           </div>
           <div className="rounded-md border border-celadon/25 bg-celadon/10 px-3 py-2.5">
             <span className="block text-[11px] font-medium text-[#E5E9F0]">{t('volume24h')}</span>
             <span className="mt-0.5 block font-mono text-lg font-extrabold tabular-nums text-cloud">
-              {formatEth(totalVol24hWei)} ETH
+              {totalVol24hUsd ?? `${formatEth(totalVol24hWei)} ETH`}
             </span>
+            {totalVol24hUsd ? (
+              <span className="block font-mono text-[11px] tabular-nums text-[#C4CEDD]">
+                {formatEth(totalVol24hWei)} ETH
+              </span>
+            ) : null}
           </div>
         </div>
       </section>
@@ -335,6 +354,16 @@ export function DiscoverView({ locale }: { locale: string }) {
                 <Skeleton key={i} className="h-52 w-full rounded-lg" />
               ))}
             </div>
+          ) : isError && items.length === 0 ? (
+            <EmptyState
+              title="Indexer temporarily unreachable"
+              message="Could not fetch live launches from the FunOnGiwa API right now. Retry in a moment."
+              action={
+                <Button variant="primary" onClick={() => void refetch()}>
+                  Retry
+                </Button>
+              }
+            />
           ) : isBrandNewNetwork ? (
             <Card className="flex flex-col gap-5 p-6">
               <div className="flex flex-col gap-2">
@@ -405,6 +434,7 @@ export function DiscoverView({ locale }: { locale: string }) {
                   token={tok}
                   href={`/${locale}/token/${tok.address}`}
                   locale={uiLocale}
+                  ethUsd={ethUsd}
                 />
               ))}
             </div>
@@ -417,6 +447,7 @@ export function DiscoverView({ locale }: { locale: string }) {
                   href={`/${locale}/token/${tok.address}`}
                   locale={uiLocale}
                   description={summarizeToken(tok)}
+                  ethUsd={ethUsd}
                 />
               ))}
             </div>
@@ -553,14 +584,24 @@ export function DiscoverView({ locale }: { locale: string }) {
                     {t('totalVaultEth')}
                   </span>
                   <span className="mt-0.5 block font-mono text-base font-extrabold tabular-nums text-text">
-                    {formatEth(totalVaultWei)} ETH
+                    {totalVaultUsd ?? `${formatEth(totalVaultWei)} ETH`}
                   </span>
+                  {totalVaultUsd ? (
+                    <span className="block font-mono text-[10px] tabular-nums text-muted">
+                      {formatEth(totalVaultWei)} ETH
+                    </span>
+                  ) : null}
                 </div>
                 <div className="rounded-md border border-primary/35 bg-primary/15 p-2.5">
                   <span className="block text-[11px] font-medium text-text">{t('volume24h')}</span>
                   <span className="mt-0.5 block font-mono text-base font-extrabold tabular-nums text-text">
-                    {formatEth(totalVol24hWei)} ETH
+                    {totalVol24hUsd ?? `${formatEth(totalVol24hWei)} ETH`}
                   </span>
+                  {totalVol24hUsd ? (
+                    <span className="block font-mono text-[10px] tabular-nums text-muted">
+                      {formatEth(totalVol24hWei)} ETH
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </Card>

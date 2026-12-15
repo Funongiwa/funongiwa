@@ -10,6 +10,7 @@ import {
   Vault,
 } from 'lucide-react';
 import type { HealthState, TokenPhase } from '@funongiwa/sdk/types';
+import { formatUsd } from '../format.js';
 import { AmountInput } from './AmountInput.js';
 import { Badge } from './Badge.js';
 import { Button } from './Button.js';
@@ -33,6 +34,8 @@ export interface TradeBoxProps {
   ethBalanceFormatted: string;
   tokenBalanceFormatted: string;
   expectedOutFormatted: string;
+  ethUsd?: number | null;
+  tokenPriceWei?: string;
   marketQuoteEth?: string;
   floorQuoteEth?: string;
   floorCapLeftEth?: string;
@@ -60,6 +63,8 @@ export function TradeBox({
   ethBalanceFormatted,
   tokenBalanceFormatted,
   expectedOutFormatted,
+  ethUsd,
+  tokenPriceWei,
   marketQuoteEth,
   floorQuoteEth,
   floorCapLeftEth,
@@ -92,6 +97,45 @@ export function TradeBox({
   const diffPct =
     marketNum > 0 && floorNum > 0
       ? Math.abs(((floorNum - marketNum) / marketNum) * 100).toFixed(1)
+      : null;
+
+  const hasUsd = ethUsd != null && Number.isFinite(ethUsd) && ethUsd > 0;
+  const ethBalNum = Number(ethBalanceFormatted.replace(/,/g, ''));
+  const ethBalUsd =
+    hasUsd && Number.isFinite(ethBalNum) && ethBalNum > 0 ? formatUsd(ethBalNum * ethUsd) : null;
+  const tokenPriceUsdNum = hasUsd && tokenPriceWei ? (Number(tokenPriceWei) / 1e18) * ethUsd : null;
+  const tokBalNum = Number(tokenBalanceFormatted.replace(/,/g, ''));
+  const tokBalUsd =
+    tokenPriceUsdNum != null && Number.isFinite(tokBalNum) && tokBalNum > 0
+      ? formatUsd(tokBalNum * tokenPriceUsdNum)
+      : null;
+
+  const amountNum = Number(amount);
+  const inputUsd =
+    Number.isFinite(amountNum) && amountNum > 0
+      ? side === 'buy'
+        ? hasUsd
+          ? formatUsd(amountNum * ethUsd)
+          : null
+        : tokenPriceUsdNum != null
+          ? formatUsd(amountNum * tokenPriceUsdNum)
+          : null
+      : null;
+
+  const expectedOutNum = Number(expectedOutFormatted.replace(/,/g, ''));
+  const expectedOutUsd =
+    side === 'sell' && hasUsd && Number.isFinite(expectedOutNum) && expectedOutNum > 0
+      ? formatUsd(expectedOutNum * ethUsd)
+      : side === 'buy'
+        ? inputUsd
+        : null;
+
+  const marketQuoteUsd = hasUsd && marketNum > 0 ? formatUsd(marketNum * ethUsd) : null;
+  const floorQuoteUsd = hasUsd && floorNum > 0 ? formatUsd(floorNum * ethUsd) : null;
+  const floorCapNum = Number(floorCapLeftEth ?? 0);
+  const floorCapUsd =
+    hasUsd && Number.isFinite(floorCapNum) && floorCapNum > 0
+      ? formatUsd(floorCapNum * ethUsd, { compact: true })
       : null;
 
   return (
@@ -170,7 +214,11 @@ export function TradeBox({
         value={amount}
         onChange={onAmountChange}
         unit={side === 'buy' ? 'ETH' : `$${symbol}`}
-        balanceLabel={`Balance: ${side === 'buy' ? `${ethBalanceFormatted} ETH` : `${tokenBalanceFormatted} $${symbol}`}`}
+        balanceLabel={`Balance: ${
+          side === 'buy'
+            ? `${ethBalanceFormatted} ETH${ethBalUsd ? ` (${ethBalUsd})` : ''}`
+            : `${tokenBalanceFormatted} $${symbol}${tokBalUsd ? ` (${tokBalUsd})` : ''}`
+        }`}
         disabled={tradingBlocked}
         quickChips={
           side === 'buy'
@@ -210,8 +258,11 @@ export function TradeBox({
                 <p className="text-xs text-muted">Instant swap</p>
               </div>
             </div>
-            <span className="font-mono text-sm font-semibold tabular-nums text-text">
-              {marketQuoteEth ?? '0'} ETH
+            <span className="text-right font-mono text-sm font-semibold tabular-nums text-text">
+              <span className="block">{marketQuoteEth ?? '0'} ETH</span>
+              {marketQuoteUsd ? (
+                <span className="block text-[11px] font-normal text-muted">{marketQuoteUsd}</span>
+              ) : null}
             </span>
           </button>
 
@@ -232,22 +283,29 @@ export function TradeBox({
                 <p className="text-sm font-semibold text-text">Floor (Vault redeem)</p>
                 <p className="text-xs text-muted">
                   Capacity left: {floorCapLeftEth ?? '0'} ETH
+                  {floorCapUsd ? ` (${floorCapUsd})` : ''}
                   {diffPct ? ` · ${floorNum >= marketNum ? '+' : '-'}${diffPct}% vs market` : ''}
                 </p>
               </div>
             </div>
-            <span className="font-mono text-sm font-semibold tabular-nums text-text">
-              {floorQuoteEth ?? '0'} ETH
+            <span className="text-right font-mono text-sm font-semibold tabular-nums text-text">
+              <span className="block">{floorQuoteEth ?? '0'} ETH</span>
+              {floorQuoteUsd ? (
+                <span className="block text-[11px] font-normal text-muted">{floorQuoteUsd}</span>
+              ) : null}
             </span>
           </button>
         </div>
       ) : null}
 
       <div className="rounded-md border border-border bg-surface-2 p-3 text-xs">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline justify-between gap-2">
           <span className="text-muted">You get</span>
-          <span className="font-mono text-sm font-bold tabular-nums text-text">
+          <span className="text-right font-mono text-sm font-bold tabular-nums text-text">
             ~{expectedOutFormatted} {side === 'buy' ? `$${symbol}` : 'ETH'}
+            {expectedOutUsd ? (
+              <span className="ml-1.5 text-xs font-medium text-muted">({expectedOutUsd})</span>
+            ) : null}
           </span>
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2">

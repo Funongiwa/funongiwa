@@ -1,5 +1,11 @@
 import { Vault } from 'lucide-react';
-import { formatBpsPercent, formatEth, formatTinyPriceEth } from '../format.js';
+import {
+  formatBpsPercent,
+  formatEth,
+  formatTinyPriceEth,
+  formatTinyPriceUsd,
+  formatWeiAsUsd,
+} from '../format.js';
 import { Button } from './Button.js';
 import { Card } from './Card.js';
 import { Stat } from './Stat.js';
@@ -11,6 +17,7 @@ export interface FloorPanelProps {
   floorPriceWei: string;
   floorRatioBps: number;
   dailyCapLeftWei: string;
+  ethUsd?: number | null;
   title?: string;
   explainer?: string;
   onRedeemClick?: () => void;
@@ -24,12 +31,17 @@ export function FloorPanel({
   floorPriceWei,
   floorRatioBps,
   dailyCapLeftWei,
+  ethUsd,
   title = 'Reserve-backed exit value',
   explainer = "You can redeem tokens for a share of this token's vault ETH. It is limited by vault size and a daily cap. It is not a guarantee.",
   onRedeemClick,
   helpHref = '/docs#floor-vault',
 }: FloorPanelProps) {
   const ratioPct = Math.min(100, Math.max(0, floorRatioBps / 100));
+  const seedUsd = formatWeiAsUsd(seedWei, ethUsd);
+  const vaultUsd = formatWeiAsUsd(vaultEthWei, ethUsd, { compact: true });
+  const floorUsd = formatTinyPriceUsd(floorPriceWei, ethUsd);
+  const capUsd = formatWeiAsUsd(dailyCapLeftWei, ethUsd, { compact: true });
 
   return (
     <Card className="flex flex-col justify-between gap-4">
@@ -51,8 +63,10 @@ export function FloorPanel({
             <p className="font-semibold text-text">Floor opens at graduation</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               Seed locked in vault:{' '}
-              <span className="font-mono font-semibold text-text">{formatEth(seedWei)} ETH</span>.
-              40% of the graduation raise joins this vault automatically.
+              <span className="font-mono font-semibold text-text">
+                {formatEth(seedWei)} ETH{seedUsd ? ` (${seedUsd})` : ''}
+              </span>
+              . 40% of the graduation raise joins this vault automatically.
             </p>
           </div>
         ) : (
@@ -77,13 +91,25 @@ export function FloorPanel({
                 <Stat label="Floor % of price" value={formatBpsPercent(floorRatioBps)} />
               </div>
               <div className="rounded-md border border-border/60 bg-surface-2 p-2.5">
-                <Stat label="Vault depth" value={`${formatEth(vaultEthWei)} ETH`} />
+                <Stat
+                  label="Vault depth"
+                  value={vaultUsd ?? `${formatEth(vaultEthWei)} ETH`}
+                  subtext={vaultUsd ? `${formatEth(vaultEthWei)} ETH` : undefined}
+                />
               </div>
               <div className="rounded-md border border-border/60 bg-surface-2 p-2.5">
-                <Stat label="Floor price" value={`${formatTinyPriceEth(floorPriceWei)} ETH`} />
+                <Stat
+                  label="Floor price"
+                  value={floorUsd ?? `${formatTinyPriceEth(floorPriceWei)} ETH`}
+                  subtext={floorUsd ? `${formatTinyPriceEth(floorPriceWei)} ETH` : undefined}
+                />
               </div>
               <div className="rounded-md border border-border/60 bg-surface-2 p-2.5">
-                <Stat label="Daily capacity left" value={`${formatEth(dailyCapLeftWei)} ETH`} />
+                <Stat
+                  label="Daily capacity left"
+                  value={capUsd ?? `${formatEth(dailyCapLeftWei)} ETH`}
+                  subtext={capUsd ? `${formatEth(dailyCapLeftWei)} ETH` : undefined}
+                />
               </div>
             </div>
 

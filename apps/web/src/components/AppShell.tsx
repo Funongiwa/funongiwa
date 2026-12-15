@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -8,18 +8,32 @@ import { useAppKit } from '@reown/appkit/react';
 import {
   ArrowUpRight,
   BookOpen,
+  Check,
   Compass,
+  Copy,
   Droplets,
+  ExternalLink,
+  LogOut,
   Moon,
   PlusCircle,
+  RefreshCw,
   ShieldCheck,
   Sun,
   Trophy,
   Wallet,
 } from 'lucide-react';
-import { useAccount, useBalance } from 'wagmi';
-import { Button, formatEth, shortAddress, Wordmark } from '@funongiwa/ui';
+import { useAccount, useBalance, useDisconnect } from 'wagmi';
+import {
+  Button,
+  formatEth,
+  formatUsd,
+  formatWeiAsUsd,
+  ModalSheet,
+  shortAddress,
+  Wordmark,
+} from '@funongiwa/ui';
 import { EXPECTED_CHAIN_ID, getActiveDeployment, getExpectedChain } from '../lib/chain.js';
+import { useEthUsdPrice } from '../hooks/useEthUsdPrice.js';
 import { useVerifiedNetwork } from '../hooks/useVerifiedNetwork.js';
 import { useTheme } from './Providers.js';
 
@@ -32,9 +46,16 @@ export function AppShell({ locale, children }: { locale: string; children: React
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const { open } = useAppKit();
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, connector } = useAccount();
+  const { disconnect } = useDisconnect();
   const { data: ethBalance } = useBalance({ address, chainId: EXPECTED_CHAIN_ID });
+  const { ethUsd } = useEthUsdPrice();
   const { wrongNetwork, switching, switchToVerifiedChain } = useVerifiedNetwork();
+  const [walletSheetOpen, setWalletSheetOpen] = useState(false);
+  const [copiedAddr, setCopiedAddr] = useState(false);
+
+  const walletBalanceUsd = ethBalance ? formatWeiAsUsd(ethBalance.value, ethUsd) : null;
+  const ethPriceFormatted = ethUsd ? formatUsd(ethUsd) : null;
 
   const expectedChain = getExpectedChain();
   const deployment = getActiveDeployment();
@@ -144,11 +165,12 @@ export function AppShell({ locale, children }: { locale: string; children: React
                 <span className="text-xs font-bold">{t('switchNetwork')}</span>
               </Button>
             ) : isConnected && address ? (
-              <Button variant="secondary" size="md" onClick={() => void open({ view: 'Account' })}>
+              <Button variant="secondary" size="md" onClick={() => setWalletSheetOpen(true)}>
                 <Wallet className="h-4 w-4" aria-hidden="true" />
                 {ethBalance ? (
                   <span className="hidden font-mono text-xs text-muted sm:inline">
-                    {formatEth(ethBalance.value)} ETH ·
+                    {formatEth(ethBalance.value)} ETH
+                    {walletBalanceUsd ? ` (${walletBalanceUsd})` : ''} ·
                   </span>
                 ) : null}
                 <span className="font-mono text-xs font-semibold">{shortAddress(address)}</span>
@@ -196,6 +218,12 @@ export function AppShell({ locale, children }: { locale: string; children: React
           </div>
 
           <div className="flex items-center gap-3">
+            {ethPriceFormatted ? (
+              <span className="hidden items-center gap-1 font-mono text-[11px] font-semibold text-text sm:inline-flex">
+                <span className="text-muted">ETH</span>
+                <span>{ethPriceFormatted}</span>
+              </span>
+            ) : null}
             <a
               href={FAUCET_URL}
               target="_blank"
@@ -386,6 +414,112 @@ export function AppShell({ locale, children }: { locale: string; children: React
           );
         })}
       </nav>
+
+      {/* Instant FunOnGiwa Wallet Account Sheet with live ETH + USD balance */}
+      {isConnected && address ? (
+        <ModalSheet
+          open={walletSheetOpen}
+          onClose={() => setWalletSheetOpen(false)}
+          title={connector?.name ? `${connector.name} · ${networkLabel}` : networkLabel}
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-surface-2/80 p-5 text-center">
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-border bg-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold text-text">
+                <span className="h-2 w-2 rounded-full bg-celadon" aria-hidden="true" />
+                <span>{shortAddress(address)}</span>
+              </span>
+              <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-text">
+                {ethBalance ? `${formatEth(ethBalance.value)} ETH` : '0 ETH'}
+              </p>
+              {walletBalanceUsd ? (
+                <p className="font-mono text-sm font-semibold tabular-nums text-primary">
+                  ≈ {walletBalanceUsd} USD
+                </p>
+              ) : null}
+              {ethPriceFormatted ? (
+                <p className="mt-0.5 font-mono text-[11px] text-muted">
+                  1 ETH = {ethPriceFormatted} USD
+                </p>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(address);
+                  setCopiedAddr(true);
+                  setTimeout(() => setCopiedAddr(false), 1800);
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-semibold text-text transition-colors hover:bg-surface-2"
+              >
+                {copiedAddr ? (
+                  <Check className="h-3.5 w-3.5 text-success-text" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                )}
+                <span>{copiedAddr ? 'Copied' : 'Copy address'}</span>
+              </button>
+              <a
+                href={`${explorerUrl}/address/${address}`}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-semibold text-text transition-colors hover:bg-surface-2"
+              >
+                <span>{tFooter('explorer')}</span>
+                <ExternalLink className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+              </a>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href={`/${locale}/portfolio`}
+                onClick={() => setWalletSheetOpen(false)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-border bg-surface-2/70 px-3 text-xs font-semibold text-text transition-colors hover:bg-surface-2"
+              >
+                <Wallet className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                <span>{t('portfolio')}</span>
+              </Link>
+              <a
+                href={FAUCET_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-border bg-surface-2/70 px-3 text-xs font-semibold text-text transition-colors hover:bg-surface-2"
+              >
+                <Droplets className="h-3.5 w-3.5 text-info-text" aria-hidden="true" />
+                <span>{t('faucet')}</span>
+              </a>
+            </div>
+
+            <div className="flex items-center gap-2 border-t border-border pt-3">
+              <Button
+                variant="secondary"
+                size="md"
+                className="flex-1"
+                onClick={() => {
+                  setWalletSheetOpen(false);
+                  void open({ view: 'Connect' });
+                }}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Switch wallet</span>
+              </Button>
+              <Button
+                variant="danger-trade"
+                size="md"
+                className="flex-1"
+                onClick={() => {
+                  setWalletSheetOpen(false);
+                  disconnect();
+                }}
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('disconnect')}</span>
+              </Button>
+            </div>
+          </div>
+        </ModalSheet>
+      ) : null}
     </div>
   );
 }

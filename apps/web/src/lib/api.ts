@@ -5,6 +5,7 @@ import type {
   Candle,
   CandleInterval,
   CreatorDashboard,
+  EthUsdPrice,
   GlobalStats,
   Holder,
   LeaderboardKind,
@@ -33,6 +34,7 @@ export const API_URL =
 export const WS_URL =
   process.env['NEXT_PUBLIC_WS_URL'] ??
   (isRemoteBrowser || isRailwayServer ? LIVE_TESTNET_WS_FALLBACK : 'ws://127.0.0.1:4000/ws');
+export const IS_LOCAL_API = API_URL.includes('127.0.0.1') || API_URL.includes('localhost');
 
 async function fetchJson<T>(path: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
@@ -93,6 +95,15 @@ export async function getLeaderboard(kind: LeaderboardKind): Promise<Leaderboard
 
 export async function getGlobalStats(): Promise<GlobalStats> {
   return fetchJson<GlobalStats>('/v1/stats/global');
+}
+
+export async function getEthUsdPrice(): Promise<EthUsdPrice> {
+  return fetchJson<EthUsdPrice>('/v1/price/eth-usd');
+}
+
+export function isDemoTokenAddress(address: string): boolean {
+  const lower = address.toLowerCase();
+  return DEMO_TOKENS.some((tok) => tok.address.toLowerCase() === lower);
 }
 
 export async function uploadMetadata(formData: FormData): Promise<{

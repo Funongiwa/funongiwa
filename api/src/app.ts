@@ -15,6 +15,7 @@ import type { ApiRepository } from './services/repository.js';
 import type { CacheClient } from './services/cache.js';
 import { rateLimitMiddleware } from './services/rateLimit.js';
 import { MetadataFieldsSchema, validateImageBuffer, type IpfsPinner } from './services/ipfs.js';
+import { LiveEthPriceProvider, type EthPriceProvider } from './services/ethPrice.js';
 
 export interface AppDependencies {
   repo: ApiRepository;
@@ -23,6 +24,7 @@ export interface AppDependencies {
   chainId: number;
   adminAuthSecret: string;
   adminAllowlist?: readonly string[];
+  ethPrice?: EthPriceProvider;
 }
 
 const ListTokensQuerySchema = z.object({
@@ -88,6 +90,10 @@ function normalizeCachedImageUrl(
 
 export function createApiApp(deps: AppDependencies): Hono {
   const app = new Hono();
+  const overrideRaw = process.env['ETH_USD_OVERRIDE'];
+  const overrideVal = overrideRaw ? Number(overrideRaw) : undefined;
+  const ethPriceProvider =
+    deps.ethPrice ?? new LiveEthPriceProvider(deps.cache, fetch, overrideVal);
 
   app.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST', 'OPTIONS'] }));
 
@@ -280,6 +286,11 @@ export function createApiApp(deps: AppDependencies): Hono {
     const stats = await deps.repo.getGlobalStats();
     await deps.cache.set(cacheKey, JSON.stringify(stats), 5);
     return c.json(stats);
+  });
+
+  v1.get('/price/eth-usd', async (c) => {
+    const price = await ethPriceProvider.getEthUsdPrice();
+    return c.json(price);
   });
 
   v1.get('/media/:cid', async (c) => {

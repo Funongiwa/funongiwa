@@ -1,29 +1,39 @@
 import { PARAMS } from '@funongiwa/config';
-import { formatEth } from '../format.js';
+import { formatEth, formatWeiAsUsd } from '../format.js';
 
 export interface BondingProgressProps {
   ethReserveWei: string | bigint;
   progressBps: number;
   compact?: boolean;
+  ethUsd?: number | null;
 }
 
 export function BondingProgress({
   ethReserveWei,
   progressBps,
   compact = false,
+  ethUsd,
 }: BondingProgressProps) {
   const clamped = Math.min(10000, Math.max(0, progressBps));
   const pct = (clamped / 100).toFixed(clamped >= 10000 ? 0 : 1);
   const graduated = clamped >= 10000;
   const targetEth = formatEth(PARAMS.GRAD_RAISE);
+  const raisedWei = graduated ? PARAMS.GRAD_RAISE : ethReserveWei;
   const raisedEth = graduated ? targetEth : formatEth(ethReserveWei);
+  const raisedUsd = formatWeiAsUsd(raisedWei, ethUsd, { compact: true });
+  const targetUsd = formatWeiAsUsd(PARAMS.GRAD_RAISE, ethUsd, { compact: true });
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-medium text-muted">Bonding progress</span>
-        <span className="font-mono font-medium tabular-nums text-text">
-          {pct}% {!compact ? `(${raisedEth} / ${targetEth} ETH)` : ''}
+        <span className="truncate font-mono font-medium tabular-nums text-text">
+          {pct}%
+          {!compact
+            ? raisedUsd && targetUsd
+              ? ` (${raisedUsd} / ${targetUsd} · ${raisedEth} / ${targetEth} ETH)`
+              : ` (${raisedEth} / ${targetEth} ETH)`
+            : ''}
         </span>
       </div>
       <div

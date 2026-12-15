@@ -156,7 +156,7 @@
     "contractsHeading": "Verified on-chain contracts",
     "addressCopied": "Token contract address copied.",
     "statPrice": "Price",
-    "statFdv": "FDV",
+    "statFdv": "Market Cap",
     "statChange24h": "24h Change",
     "statVolume24h": "24h Volume",
     "tabsAria": "Token details",

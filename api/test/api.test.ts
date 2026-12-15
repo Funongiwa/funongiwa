@@ -3,6 +3,7 @@ import { PARAMS } from '@funongiwa/config';
 import type { TokenDetail } from '@funongiwa/sdk/types';
 import { createApiApp } from '../src/app.js';
 import { MemoryCache } from '../src/services/cache.js';
+import { LiveEthPriceProvider } from '../src/services/ethPrice.js';
 import { HttpIpfsPinner, validateImageBuffer } from '../src/services/ipfs.js';
 import { MemoryApiRepository } from '../src/services/repository.js';
 import { computeTrustScore } from '../src/services/trust.js';
@@ -158,7 +159,15 @@ describe('@funongiwa/api Trust Score & REST endpoints', () => {
       pinner: new HttpIpfsPinner(),
       chainId: 31337,
       adminAuthSecret: 'secret-123',
+      ethPrice: new LiveEthPriceProvider(new MemoryCache(), fetch, 2500),
     });
+
+    // Public ETH/USD spot price endpoint
+    const priceRes = await app.request('/v1/price/eth-usd');
+    expect(priceRes.status).toBe(200);
+    const priceBody = (await priceRes.json()) as { ethUsd: number; source: string };
+    expect(priceBody.ethUsd).toBe(2500);
+    expect(priceBody.source).toBe('override');
 
     // Public config
     const cfgRes = await app.request('/v1/config');

@@ -12,11 +12,13 @@ import {
   EmptyState,
   formatBpsPercent,
   formatEth,
+  formatWeiAsUsd,
   Tabs,
   TokenAvatar,
   TrustBadge,
 } from '@funongiwa/ui';
-import { DEMO_TOKENS, getLeaderboard } from '../../lib/api.js';
+import { DEMO_TOKENS, getLeaderboard, IS_LOCAL_API } from '../../lib/api.js';
+import { useEthUsdPrice } from '../../hooks/useEthUsdPrice.js';
 
 function rankBadgeClass(rank: number): string {
   if (rank === 1) return 'bg-sun text-ink';
@@ -33,6 +35,7 @@ function podiumBorderClass(rank: number): string {
 
 export function LeaderboardsView({ locale }: { locale: string }) {
   const t = useTranslations('leaderboards');
+  const { ethUsd } = useEthUsdPrice();
   const [kind, setKind] = useState<LeaderboardKind>('trust');
 
   const { data: rows = [] } = useQuery({
@@ -40,7 +43,8 @@ export function LeaderboardsView({ locale }: { locale: string }) {
     queryFn: async () => {
       try {
         return await getLeaderboard(kind);
-      } catch {
+      } catch (err) {
+        if (!IS_LOCAL_API) throw err;
         return DEMO_TOKENS.map((tok, i) => ({
           rank: i + 1,
           token: tok,
@@ -58,7 +62,10 @@ export function LeaderboardsView({ locale }: { locale: string }) {
   });
 
   const formatMetric = (value: string): string => {
-    if (kind === 'launches') return `${formatEth(value)} ETH`;
+    if (kind === 'launches') {
+      const usd = formatWeiAsUsd(value, ethUsd, { compact: true });
+      return usd ? `${usd} (${formatEth(value)} ETH)` : `${formatEth(value)} ETH`;
+    }
     if (kind === 'retention') return formatBpsPercent(Number(value));
     return `${value}/100`;
   };

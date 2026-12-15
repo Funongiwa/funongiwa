@@ -274,6 +274,12 @@ export interface GlobalStats {
   totalPoolEthWei: string;
 }
 
+export interface EthUsdPrice {
+  ethUsd: number | null;
+  updatedAt: number;
+  source: string;
+}
+
 export interface PublicConfig {
   chainId: number;
   paramsVersion: string;

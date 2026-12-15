@@ -19,6 +19,7 @@ import {
   formatBpsPercent,
   formatEth,
   formatTokenCompact,
+  formatWeiAsUsd,
   HealthMeter,
   ModalSheet,
   Stat,
@@ -27,6 +28,7 @@ import {
 import { getCreatorDashboard, getTokenDetail } from '../../lib/api.js';
 import { EXPECTED_CHAIN_ID, getActiveDeployment, getExpectedChain } from '../../lib/chain.js';
 import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
+import { useEthUsdPrice } from '../../hooks/useEthUsdPrice.js';
 import { useToast } from '../../components/Providers.js';
 
 export function CreatorView({ locale }: { locale: string }) {
@@ -38,6 +40,7 @@ export function CreatorView({ locale }: { locale: string }) {
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
+  const { ethUsd } = useEthUsdPrice();
   const deployment = getActiveDeployment();
   const expectedChain = getExpectedChain();
 
@@ -168,23 +171,49 @@ export function CreatorView({ locale }: { locale: string }) {
             <div className="rounded-md border border-primary/35 bg-primary/15 p-3.5">
               <Stat
                 label={t('claimableEarnings')}
-                value={`${formatEth(data?.totalClaimableWei ?? '0')} ETH`}
+                value={
+                  formatWeiAsUsd(data?.totalClaimableWei ?? '0', ethUsd) ??
+                  `${formatEth(data?.totalClaimableWei ?? '0')} ETH`
+                }
+                subtext={
+                  formatWeiAsUsd(data?.totalClaimableWei ?? '0', ethUsd)
+                    ? `${formatEth(data?.totalClaimableWei ?? '0')} ETH`
+                    : undefined
+                }
               />
             </div>
             <div className="rounded-md bg-surface-2/80 p-3.5">
               <Stat
                 label={t('totalEarned')}
-                value={`${formatEth(data?.totalEarnedWei ?? '0')} ETH`}
+                value={
+                  formatWeiAsUsd(data?.totalEarnedWei ?? '0', ethUsd) ??
+                  `${formatEth(data?.totalEarnedWei ?? '0')} ETH`
+                }
+                subtext={
+                  formatWeiAsUsd(data?.totalEarnedWei ?? '0', ethUsd)
+                    ? `${formatEth(data?.totalEarnedWei ?? '0')} ETH`
+                    : undefined
+                }
               />
             </div>
             <div className="rounded-md border border-highlight/35 bg-highlight/15 p-3.5">
               <Stat
                 label={t('unearnedToVault')}
-                value={`${formatEth(data?.totalUnearnedToVaultWei ?? '0')} ETH`}
-                subtext={t('unearnedSubtext', {
-                  days: PARAMS.RETENTION_WINDOW_DAYS,
-                  maxPct: PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100,
-                })}
+                value={
+                  formatWeiAsUsd(data?.totalUnearnedToVaultWei ?? '0', ethUsd) ??
+                  `${formatEth(data?.totalUnearnedToVaultWei ?? '0')} ETH`
+                }
+                subtext={
+                  <>
+                    {formatWeiAsUsd(data?.totalUnearnedToVaultWei ?? '0', ethUsd)
+                      ? `${formatEth(data?.totalUnearnedToVaultWei ?? '0')} ETH · `
+                      : ''}
+                    {t('unearnedSubtext', {
+                      days: PARAMS.RETENTION_WINDOW_DAYS,
+                      maxPct: PARAMS.FEE_SPLIT_CREATOR_MAX_BPS / 100,
+                    })}
+                  </>
+                }
               />
             </div>
           </Card>

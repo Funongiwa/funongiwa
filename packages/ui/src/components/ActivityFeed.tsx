@@ -13,6 +13,7 @@ import {
   formatEth,
   formatRelativeTime,
   formatTokenCompact,
+  formatWeiAsUsd,
   shortAddress,
 } from '../format.js';
 
@@ -20,6 +21,7 @@ export interface ActivityFeedProps {
   items: readonly ActivityItem[];
   explorerBaseUrl: string;
   locale?: 'en' | 'ko';
+  ethUsd?: number | null;
 }
 
 function formatHoldingShare(bps: number): string {
@@ -76,7 +78,7 @@ function ActivityBadge({ type }: { type: ActivityItem['type'] }) {
   }
 }
 
-export function ActivityFeed({ items, explorerBaseUrl, locale = 'en' }: ActivityFeedProps) {
+export function ActivityFeed({ items, explorerBaseUrl, locale = 'en', ethUsd }: ActivityFeedProps) {
   if (items.length === 0) {
     return <p className="py-6 text-center text-sm text-muted">No activity recorded yet.</p>;
   }
@@ -93,6 +95,9 @@ export function ActivityFeed({ items, explorerBaseUrl, locale = 'en' }: Activity
             <div className="min-w-0">
               <p className="truncate font-mono font-medium tabular-nums text-text">
                 {item.ethAmount ? `${formatEth(item.ethAmount)} ETH` : ''}
+                {item.ethAmount && formatWeiAsUsd(item.ethAmount, ethUsd) ? (
+                  <span className="text-muted"> ({formatWeiAsUsd(item.ethAmount, ethUsd)})</span>
+                ) : null}
                 {item.ethAmount && item.tokenAmount ? ' · ' : ''}
                 {item.tokenAmount ? `${formatTokenCompact(item.tokenAmount)} tokens` : ''}
               </p>

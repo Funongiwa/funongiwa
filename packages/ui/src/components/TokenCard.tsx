@@ -1,6 +1,13 @@
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Users, Vault } from 'lucide-react';
 import type { TokenSummary } from '@funongiwa/sdk/types';
-import { formatBpsPercent, formatEth, formatRelativeTime, formatTinyPriceEth } from '../format.js';
+import {
+  formatBpsPercent,
+  formatEth,
+  formatRelativeTime,
+  formatTinyPriceEth,
+  formatTinyPriceUsd,
+  formatWeiAsUsd,
+} from '../format.js';
 import { BondingProgress } from './BondingProgress.js';
 import { HealthIcon } from './HealthMeter.js';
 import { SeedBadge } from './SeedBadge.js';
@@ -125,13 +132,18 @@ export interface TokenCardProps {
   href: string;
   locale?: 'en' | 'ko';
   description?: string | null;
+  ethUsd?: number | null;
 }
 
 /**
  * Compact, high-craft launchpad grid card with inline sparkline and instant floor/curve signal.
  */
-export function TokenCard({ token, href, locale = 'en' }: TokenCardProps) {
+export function TokenCard({ token, href, locale = 'en', ethUsd }: TokenCardProps) {
   const positive = token.priceChange24hBps >= 0;
+  const priceUsd = formatTinyPriceUsd(token.lastPriceWei, ethUsd);
+  const fdvUsd = formatWeiAsUsd(token.fdvWei, ethUsd, { compact: true });
+  const volUsd = formatWeiAsUsd(token.volume24h, ethUsd, { compact: true });
+  const vaultUsd = formatWeiAsUsd(token.vaultEth, ethUsd, { compact: true });
   return (
     <a
       href={href}
@@ -182,24 +194,39 @@ export function TokenCard({ token, href, locale = 'en' }: TokenCardProps) {
               Price
             </span>
             <span className="block truncate font-mono text-sm font-semibold tabular-nums text-text">
-              {formatTinyPriceEth(token.lastPriceWei)} ETH
+              {priceUsd ?? `${formatTinyPriceEth(token.lastPriceWei)} ETH`}
             </span>
+            {priceUsd ? (
+              <span className="block truncate font-mono text-[11px] tabular-nums text-muted">
+                {formatTinyPriceEth(token.lastPriceWei)} ETH
+              </span>
+            ) : null}
           </div>
           <MiniSparkline symbol={token.symbol} changeBps={token.priceChange24hBps} />
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-xs">
           <div className="min-w-0">
-            <span className="block text-[10px] uppercase tracking-wider text-muted">FDV</span>
+            <span className="block text-[10px] uppercase tracking-wider text-muted">Mkt Cap</span>
             <span className="block truncate font-mono font-medium tabular-nums text-text">
-              {formatEth(token.fdvWei)} ETH
+              {fdvUsd ?? `${formatEth(token.fdvWei)} ETH`}
             </span>
+            {fdvUsd ? (
+              <span className="block truncate font-mono text-[10px] tabular-nums text-muted">
+                {formatEth(token.fdvWei)} ETH
+              </span>
+            ) : null}
           </div>
           <div className="min-w-0">
             <span className="block text-[10px] uppercase tracking-wider text-muted">24h Vol</span>
             <span className="block truncate font-mono font-medium tabular-nums text-text">
-              {formatEth(token.volume24h)} ETH
+              {volUsd ?? `${formatEth(token.volume24h)} ETH`}
             </span>
+            {volUsd ? (
+              <span className="block truncate font-mono text-[10px] tabular-nums text-muted">
+                {formatEth(token.volume24h)} ETH
+              </span>
+            ) : null}
           </div>
           <div className="min-w-0 text-right">
             <span className="block text-[10px] uppercase tracking-wider text-muted">Holders</span>
@@ -216,6 +243,7 @@ export function TokenCard({ token, href, locale = 'en' }: TokenCardProps) {
           <BondingProgress
             ethReserveWei={token.ethReserve}
             progressBps={token.bondingProgressBps}
+            ethUsd={ethUsd}
             compact
           />
         ) : (
@@ -225,7 +253,10 @@ export function TokenCard({ token, href, locale = 'en' }: TokenCardProps) {
               Floor
             </span>
             <span className="font-mono font-medium tabular-nums text-text">
-              {formatBpsPercent(token.floorRatioBps)} · {formatEth(token.vaultEth)} ETH
+              {formatBpsPercent(token.floorRatioBps)} ·{' '}
+              {vaultUsd
+                ? `${vaultUsd} (${formatEth(token.vaultEth)} ETH)`
+                : `${formatEth(token.vaultEth)} ETH`}
             </span>
           </div>
         )}
@@ -248,8 +279,12 @@ export function TokenCard({ token, href, locale = 'en' }: TokenCardProps) {
 /**
  * Compact horizontal launchpad stream card with sparkline, metric ribbon, and floor/curve bar.
  */
-export function TokenFeedCard({ token, href, locale = 'en', description }: TokenCardProps) {
+export function TokenFeedCard({ token, href, locale = 'en', description, ethUsd }: TokenCardProps) {
   const positive = token.priceChange24hBps >= 0;
+  const priceUsd = formatTinyPriceUsd(token.lastPriceWei, ethUsd);
+  const fdvUsd = formatWeiAsUsd(token.fdvWei, ethUsd, { compact: true });
+  const volUsd = formatWeiAsUsd(token.volume24h, ethUsd, { compact: true });
+  const vaultUsd = formatWeiAsUsd(token.vaultEth, ethUsd, { compact: true });
   return (
     <a
       href={href}
@@ -318,24 +353,39 @@ export function TokenFeedCard({ token, href, locale = 'en', description }: Token
             Price
           </span>
           <span className="block truncate font-mono text-xs font-semibold tabular-nums text-text sm:text-sm">
-            {formatTinyPriceEth(token.lastPriceWei)} ETH
+            {priceUsd ?? `${formatTinyPriceEth(token.lastPriceWei)} ETH`}
           </span>
+          {priceUsd ? (
+            <span className="block truncate font-mono text-[10px] tabular-nums text-muted">
+              {formatTinyPriceEth(token.lastPriceWei)} ETH
+            </span>
+          ) : null}
         </div>
         <div className="min-w-0">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">
-            FDV
+            Mkt Cap
           </span>
           <span className="block truncate font-mono text-xs font-semibold tabular-nums text-text sm:text-sm">
-            {formatEth(token.fdvWei)} ETH
+            {fdvUsd ?? `${formatEth(token.fdvWei)} ETH`}
           </span>
+          {fdvUsd ? (
+            <span className="block truncate font-mono text-[10px] tabular-nums text-muted">
+              {formatEth(token.fdvWei)} ETH
+            </span>
+          ) : null}
         </div>
         <div className="min-w-0">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">
             24h Vol
           </span>
           <span className="block truncate font-mono text-xs font-semibold tabular-nums text-text sm:text-sm">
-            {formatEth(token.volume24h)} ETH
+            {volUsd ?? `${formatEth(token.volume24h)} ETH`}
           </span>
+          {volUsd ? (
+            <span className="block truncate font-mono text-[10px] tabular-nums text-muted">
+              {formatEth(token.volume24h)} ETH
+            </span>
+          ) : null}
         </div>
         <div className="min-w-0">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">
@@ -353,13 +403,17 @@ export function TokenFeedCard({ token, href, locale = 'en', description }: Token
             <BondingProgress
               ethReserveWei={token.ethReserve}
               progressBps={token.bondingProgressBps}
+              ethUsd={ethUsd}
               compact
             />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-highlight/40 bg-highlight/15 px-3 py-1.5 text-xs">
               <span className="font-semibold text-text">Floor reserve</span>
               <span className="font-mono font-medium tabular-nums text-text">
-                {formatBpsPercent(token.floorRatioBps)} of price · {formatEth(token.vaultEth)} ETH
+                {formatBpsPercent(token.floorRatioBps)} of price ·{' '}
+                {vaultUsd
+                  ? `${vaultUsd} (${formatEth(token.vaultEth)} ETH)`
+                  : `${formatEth(token.vaultEth)} ETH`}{' '}
                 vault
               </span>
             </div>
@@ -374,8 +428,9 @@ export function TokenFeedCard({ token, href, locale = 'en', description }: Token
   );
 }
 
-export function TokenRow({ token, href, locale = 'en' }: TokenCardProps) {
+export function TokenRow({ token, href, locale = 'en', ethUsd }: TokenCardProps) {
   const positive = token.priceChange24hBps >= 0;
+  const priceUsd = formatTinyPriceUsd(token.lastPriceWei, ethUsd);
   return (
     <a
       href={href}
@@ -409,8 +464,13 @@ export function TokenRow({ token, href, locale = 'en' }: TokenCardProps) {
         </div>
         <div className="flex flex-col items-end gap-1">
           <span className="font-mono text-sm font-semibold tabular-nums text-text">
-            {formatTinyPriceEth(token.lastPriceWei)} ETH
+            {priceUsd ?? `${formatTinyPriceEth(token.lastPriceWei)} ETH`}
           </span>
+          {priceUsd ? (
+            <span className="font-mono text-[10px] tabular-nums text-muted">
+              {formatTinyPriceEth(token.lastPriceWei)} ETH
+            </span>
+          ) : null}
           <div className="flex items-center gap-1.5">
             <span
               className={`inline-flex items-center font-mono text-xs font-medium tabular-nums ${

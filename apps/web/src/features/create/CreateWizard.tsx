@@ -38,13 +38,16 @@ import {
   formatBpsPercent,
   formatEth,
   formatTinyPriceEth,
+  formatTinyPriceUsd,
   formatTokenCompact,
+  formatWeiAsUsd,
   SeedBadge,
   TokenAvatar,
 } from '@funongiwa/ui';
 import { uploadMetadata } from '../../lib/api.js';
 import { EXPECTED_CHAIN_ID, getActiveDeployment } from '../../lib/chain.js';
 import { ensureAuthorizedWallet } from '../../lib/walletAuth.js';
+import { useEthUsdPrice } from '../../hooks/useEthUsdPrice.js';
 import { useVerifiedNetwork } from '../../hooks/useVerifiedNetwork.js';
 import { useToast } from '../../components/Providers.js';
 
@@ -119,12 +122,16 @@ export function CreateWizard({ locale }: { locale: string }) {
   const { wrongNetwork, switching, switchToVerifiedChain, disconnectWallet, expectedChain } =
     useVerifiedNetwork();
   const { pushToast } = useToast();
+  const { ethUsd } = useEthUsdPrice();
   const deployment = getActiveDeployment();
 
   const steps = [t('steps.details'), t('steps.rules'), t('steps.seed'), t('steps.review')] as const;
   const gradEth = formatEth(PARAMS.GRAD_RAISE);
+  const gradUsd = formatWeiAsUsd(PARAMS.GRAD_RAISE, ethUsd, { compact: true });
   const minSeedStr = formatEth(PARAMS.MIN_SEED);
-  const startSpotEth = formatTinyPriceEth(curveSpotPriceWei(0n, 0n));
+  const startSpotWei = curveSpotPriceWei(0n, 0n);
+  const startSpotEth = formatTinyPriceEth(startSpotWei);
+  const startSpotUsd = formatTinyPriceUsd(startSpotWei, ethUsd);
   const curvePct = Number((PARAMS.CURVE_TOKENS * 100n) / PARAMS.REF_SUPPLY);
   const poolPct = Number((PARAMS.POOL_TOKENS * 100n) / PARAMS.REF_SUPPLY);
 
@@ -507,20 +514,33 @@ export function CreateWizard({ locale }: { locale: string }) {
                 <div>
                   <span className="block text-muted">{t('previewPriceLabel')}</span>
                   <span className="mt-0.5 block font-mono font-semibold text-text">
-                    {startSpotEth}
+                    {startSpotUsd ?? startSpotEth}
                   </span>
+                  {startSpotUsd ? (
+                    <span className="block font-mono text-[10px] text-muted">
+                      {startSpotEth} ETH
+                    </span>
+                  ) : null}
                 </div>
                 <div>
                   <span className="block text-muted">{t('previewGradLabel')}</span>
                   <span className="mt-0.5 block font-mono font-semibold text-text">
                     {gradEth} ETH
                   </span>
+                  {gradUsd ? (
+                    <span className="block font-mono text-[10px] text-muted">{gradUsd}</span>
+                  ) : null}
                 </div>
                 <div>
                   <span className="block text-muted">{t('previewSeedLabel')}</span>
                   <span className="mt-0.5 block font-mono font-semibold text-text">
                     {formatEth(seedWei)} ETH
                   </span>
+                  {formatWeiAsUsd(seedWei, ethUsd) ? (
+                    <span className="block font-mono text-[10px] text-muted">
+                      {formatWeiAsUsd(seedWei, ethUsd)}
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
@@ -556,7 +576,9 @@ export function CreateWizard({ locale }: { locale: string }) {
             </div>
             <div className="rounded-md border border-border bg-surface-2/80 p-3.5">
               <p className="text-muted">{t('gradRaiseLabel')}</p>
-              <p className="mt-1 font-mono text-base font-bold text-text">{gradEth} ETH</p>
+              <p className="mt-1 font-mono text-base font-bold text-text">
+                {gradEth} ETH{gradUsd ? ` (${gradUsd})` : ''}
+              </p>
             </div>
           </div>
 
@@ -635,6 +657,11 @@ export function CreateWizard({ locale }: { locale: string }) {
                   <span className="font-mono text-2xl font-extrabold tabular-nums text-text">
                     {opt.eth} ETH
                   </span>
+                  {formatWeiAsUsd(parseEther(opt.eth), ethUsd) ? (
+                    <span className="font-mono text-xs font-semibold text-primary">
+                      ≈ {formatWeiAsUsd(parseEther(opt.eth), ethUsd)}
+                    </span>
+                  ) : null}
                   <span className="text-xs text-muted">
                     {t('estFloorAtGrad', {
                       ratio: formatBpsPercent(
@@ -668,12 +695,19 @@ export function CreateWizard({ locale }: { locale: string }) {
                 {formatBpsPercent(floorRatioBps)}
               </span>
             </div>
-            <div className="mt-2 flex justify-between border-t border-border/70 pt-2">
+            <div className="mt-2 flex items-baseline justify-between border-t border-border/70 pt-2">
               <span className="text-muted">
                 {t('totalUpfrontRow', { feeEth: formatEth(PARAMS.CREATION_FEE) })}
               </span>
-              <span className="font-mono font-extrabold tabular-nums text-text">
-                {t('totalUpfrontVal', { totalEth: formatEth(totalCostWei) })}
+              <span className="text-right font-mono font-extrabold tabular-nums text-text">
+                <span className="block">
+                  {t('totalUpfrontVal', { totalEth: formatEth(totalCostWei) })}
+                </span>
+                {formatWeiAsUsd(totalCostWei, ethUsd) ? (
+                  <span className="block text-xs font-medium text-muted">
+                    ≈ {formatWeiAsUsd(totalCostWei, ethUsd)}
+                  </span>
+                ) : null}
               </span>
             </div>
           </div>
@@ -700,14 +734,33 @@ export function CreateWizard({ locale }: { locale: string }) {
               })}
             </dd>
             <dt className="text-muted">{t('reviewSeed')}</dt>
-            <dd className="text-right font-mono text-text">{formatEth(seedWei)} ETH</dd>
+            <dd className="text-right font-mono text-text">
+              {formatEth(seedWei)} ETH
+              {formatWeiAsUsd(seedWei, ethUsd) ? (
+                <span className="ml-1.5 text-xs text-muted">
+                  ({formatWeiAsUsd(seedWei, ethUsd)})
+                </span>
+              ) : null}
+            </dd>
             <dt className="text-muted">{t('reviewFee')}</dt>
-            <dd className="text-right font-mono text-text">{formatEth(PARAMS.CREATION_FEE)} ETH</dd>
+            <dd className="text-right font-mono text-text">
+              {formatEth(PARAMS.CREATION_FEE)} ETH
+              {formatWeiAsUsd(PARAMS.CREATION_FEE, ethUsd) ? (
+                <span className="ml-1.5 text-xs text-muted">
+                  ({formatWeiAsUsd(PARAMS.CREATION_FEE, ethUsd)})
+                </span>
+              ) : null}
+            </dd>
             <dt className="border-t border-border/70 pt-2 font-semibold text-text">
               {t('reviewTotal')}
             </dt>
             <dd className="border-t border-border/70 pt-2 text-right font-mono font-extrabold text-text">
               {formatEth(totalCostWei)} ETH
+              {formatWeiAsUsd(totalCostWei, ethUsd) ? (
+                <span className="ml-1.5 text-xs font-medium text-muted">
+                  ({formatWeiAsUsd(totalCostWei, ethUsd)})
+                </span>
+              ) : null}
             </dd>
           </dl>
 
@@ -734,7 +787,12 @@ export function CreateWizard({ locale }: { locale: string }) {
             >
               <span>
                 {expectedChain.name} balance:{' '}
-                <strong className="font-mono text-text">{formatEth(ethBalance.value)} ETH</strong>
+                <strong className="font-mono text-text">
+                  {formatEth(ethBalance.value)} ETH
+                  {formatWeiAsUsd(ethBalance.value, ethUsd)
+                    ? ` (${formatWeiAsUsd(ethBalance.value, ethUsd)})`
+                    : ''}
+                </strong>
               </span>
               {insufficientBalance ? (
                 <a
